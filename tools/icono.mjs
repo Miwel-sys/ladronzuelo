@@ -1,8 +1,8 @@
-// Pinta los iconos de la aplicación con el mismo dibujo que sale en la ventana.
+// Pinta los iconos y las imágenes del instalador con el mismo dibujo que sale en la ventana.
 //   npm run icono
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { THIEF, palette, thief } from '../src/pixel.ts';
+import { THIEF, crack, palette, plaster, tally, thief, wall } from '../src/pixel.ts';
 
 const OUT = new URL('../src-tauri/icons/', import.meta.url);
 const INK = palette({ h: 72, c: 0.115, l: 0.72 }, true);
@@ -112,4 +112,46 @@ layers.forEach(({ size, data }, i) => {
   offset += data.length;
 });
 save('icon.ico', Buffer.concat([dir, ...layers.map((l) => l.data)]));
+
+/** Él contra la pared, en un lienzo de w x h. `top` es dónde cae la punta de la capucha. */
+function mural(w, h, top, chalk) {
+  const left = Math.round((w - THIEF.w) / 2);
+  const n = wall(w, h, w / 2, top + 44, 50);
+  crack(n, w, h, w * 0.8, -2, 50, -0.3, 7);
+  const plane = Int8Array.from(n, (v, i) => plaster(v, i % w, Math.floor(i / w)));
+  tally(plane, w, h, chalk.length * 5, chalk);
+  const body = thief({ x: 26, y: -14, z: 52, k: 1.3 }, { mood: 'sly', x: 0.35, y: 0.2, shut: 0 });
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const [bx, by] = [x - left, y - top];
+      const t = bx >= 0 && bx < THIEF.w && by >= 0 && by < THIEF.ledge ? body[by * THIEF.w + bx] : -1;
+      if (t >= 0) plane[y * w + x] = t;
+    }
+  }
+  return Uint32Array.from(plane, (t) => INK[t]);
+}
+
+/** El instalador solo entiende BMP de 24 bits, que va de abajo arriba. */
+function bmp(px, n, w, h, k) {
+  const row = Math.ceil((w * 3) / 4) * 4;
+  const out = Buffer.alloc(54 + row * h);
+  out.write('BM');
+  out.writeUInt32LE(out.length, 2);
+  out.writeUInt32LE(54, 10);
+  out.writeUInt32LE(40, 14);
+  out.writeInt32LE(w, 18);
+  out.writeInt32LE(h, 22);
+  out.writeUInt16LE(1, 26);
+  out.writeUInt16LE(24, 28);
+  out.writeUInt32LE(row * h, 34);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const c = px[Math.floor(y / k) * n + Math.floor(x / k)];
+      out.set([(c >> 16) & 255, (c >> 8) & 255, c & 255], 54 + (h - 1 - y) * row + x * 3);
+    }
+  }
+  return out;
+}
+save('instalador-lado.bmp', bmp(mural(82, 157, 157 - THIEF.ledge, [[10, 40], [34, 38], [58, 41]]), 82, 164, 314, 2));
+save('instalador-cabecera.bmp', bmp(mural(75, 29, -24, []), 75, 150, 57, 2));
 if (process.argv[2]) for (const l of layers) fs.writeFileSync(`${process.argv[2]}/i${l.size}.png`, l.data);

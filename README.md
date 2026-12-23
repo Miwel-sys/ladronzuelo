@@ -1,6 +1,10 @@
+<img src="src-tauri/icons/128x128.png" alt="" width="128" align="right">
+
 # Ladronzuelo
 
 Descargador de vídeo y audio para Windows. Pegas un enlace de YouTube, X, TikTok, Twitch, Instagram, SoundCloud o casi cualquier otro sitio y lo guarda en MP4 o MP3.
+
+**[Descargar para Windows](https://github.com/Miwel-sys/ladronzuelo/releases/latest/download/Ladronzuelo-setup.exe)**
 
 ![Ladronzuelo con una descarga en marcha](docs/captura.png)
 

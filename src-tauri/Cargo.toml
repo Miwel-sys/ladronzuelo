@@ -1,6 +1,6 @@
 [package]
 name = "ladronzuelo"
-version = "2.0.0"
+version = "2.0.1"
 description = "Descargador de vídeo y audio"
 authors = ["Miwel"]
 edition = "2021"
