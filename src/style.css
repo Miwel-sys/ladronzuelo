@@ -1,6 +1,6 @@
 @font-face {
-  font-family: 'Jacquard 24';
-  src: url('./fonts/jacquard-24.woff2') format('woff2');
+  font-family: 'Ladronzuelo';
+  src: url('./fonts/ladronzuelo.otf') format('opentype');
   font-display: block;
 }
 @font-face {
@@ -20,7 +20,7 @@
   --fill: light-dark(#d5cdb8, #1e1c18);
   --fill-2: light-dark(#c0b69c, #322f28);
   --bad: light-dark(#8f1d0c, #ff8b73);
-  --show: 'Jacquard 24', 'Old English Text MT', serif;
+  --show: 'Ladronzuelo', 'Jersey 10', sans-serif;
   --label: 'Jersey 10', 'Bahnschrift', 'Segoe UI', sans-serif;
   --text: 'Bahnschrift', 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
   /* Las letras de píxel solo se ven nítidas en múltiplos exactos de su rejilla. */
@@ -251,7 +251,10 @@ kbd { --b: var(--groove); display: inline-block; padding: calc(3 * var(--f)) cal
 
 main { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 nav { display: flex; align-items: center; gap: calc(11 * var(--f)); height: calc(36 * var(--f)); padding: 6px 150px 0 28px; }
-nav button { --b: transparent !important; position: relative; height: calc(26 * var(--f)); padding: 0; font: var(--big); color: var(--soft); }
+nav button { --b: transparent !important; flex: none; position: relative; height: calc(26 * var(--f)); padding: 0; font: var(--big); color: var(--soft); }
+/* Cuando la letra grande no cabe junto a los botones de la ventana. */
+nav.tight { gap: calc(6 * var(--f)); }
+nav.tight button { height: calc(20 * var(--f)); font: var(--tag); }
 nav button:is(:hover, [aria-current]) { color: var(--ink); }
 nav button[aria-current]::after { content: ''; position: absolute; inset: auto 0 calc(-1 * var(--f)) 0; height: calc(4 * var(--f)); background: currentColor; mask: var(--scratch) 0 0 / calc(64 * var(--f)) 100%; }
 .win { position: fixed; z-index: 20; top: 0; right: 0; display: flex; }
@@ -401,10 +404,6 @@ button.shot:active { translate: none; }
 
 /* ---------------------------------------------------------------- ventana estrecha o baja */
 
-@media (max-width: 1040px) {
-  nav { gap: calc(10 * var(--f)); }
-  nav button { height: calc(20 * var(--f)); font: var(--tag); }
-}
 @media (max-width: 819px) {
   body { display: block; overflow-y: auto; }
   .pane { overflow: hidden; padding: 0 20px; }

@@ -28,6 +28,13 @@ function show(view: string) {
   $('foot').hidden = view !== 'queue';
   if (view === 'settings') renderSettings().catch(toast);
 }
+/** La letra de las pestañas es de píxel y no puede encoger a medias: o cabe, o se usa la pequeña. */
+function fitTabs() {
+  const nav = tabs[0].parentElement!;
+  nav.classList.remove('tight');
+  const last = tabs[tabs.length - 1].getBoundingClientRect();
+  nav.classList.toggle('tight', innerWidth < 820 || last.right > innerWidth - 142);
+}
 for (const b of tabs) b.onclick = () => show(b.dataset.view!);
 
 function renderEngines(e: Engines) {
@@ -50,7 +57,9 @@ function renderEngines(e: Engines) {
 
 async function start() {
   // La pared lleva el titular pintado: la letra tiene que estar antes.
-  await Promise.all([loadSettings(), document.fonts.load('24px "Jacquard 24"')]);
+  await Promise.all([loadSettings(), document.fonts.load('24px "Ladronzuelo"')]);
+  // También salta si la ventana pasa a una pantalla con otra escala.
+  new ResizeObserver(fitTabs).observe(document.querySelector('nav')!);
   mountQueue();
   mountHistory(take);
   mountLink();

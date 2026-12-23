@@ -103,7 +103,7 @@ const brush = h('canvas');
 /** Las letras son de píxel: a 24 px, cada punto de la fuente es uno del dibujo. */
 function stencil(text: string) {
   const pen = brush.getContext('2d', { willReadFrequently: true })!;
-  const font = '24px "Jacquard 24"';
+  const font = '24px "Ladronzuelo"';
   pen.font = font;
   const w = Math.ceil(pen.measureText(text).width) + 2;
   brush.width = w;

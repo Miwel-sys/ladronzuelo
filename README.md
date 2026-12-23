@@ -48,4 +48,4 @@ Los datos se guardan en `%APPDATA%\com.miwel.ladronzuelo`. La primera vez copia 
 
 Los iconos se pintan con el mismo dibujo que sale en la ventana: `npm run icono` los rehace (hace falta Node 22.18 o posterior).
 
-Las letras de píxel son [Jacquard 24](https://fonts.google.com/specimen/Jacquard+24) y [Jersey 10](https://fonts.google.com/specimen/Jersey+10), con licencia OFL. Las películas de la captura son de [Blender Studio](https://studio.blender.org) (CC BY).
+La letra de los títulos es propia: se dibuja en `tools/letra.mjs` y `npm run letra` la rehace. La de botones y números es [Jersey 10](https://fonts.google.com/specimen/Jersey+10), con licencia OFL. Las películas de la captura son de [Blender Studio](https://studio.blender.org) (CC BY).
