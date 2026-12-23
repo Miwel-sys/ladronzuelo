@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ladronzuelo</title>
+    <link rel="preload" href="/src/fonts/jacquard-24.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/fonts/jersey-10.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="wall" aria-hidden="true"></canvas>
+    <aside class="pane tint" id="pane" data-state="empty">
+      <h1 data-tauri-drag-region>Ladronzuelo</h1>
+      <form id="form">
+        <h2 id="ask"></h2>
+        <div class="thief" id="thief" aria-hidden="true"></div>
+        <div class="field">
+          <label class="sr" for="url">Enlace del vídeo</label>
+          <input id="url" type="text" inputmode="url" spellcheck="false" autocomplete="off" placeholder="Pega aquí el enlace" />
+          <button type="button" id="paste" class="tool" aria-label="Pegar el enlace copiado" title="Pegar el enlace copiado"></button>
+          <button type="button" id="clear" class="tool" aria-label="Quitar el enlace" title="Quitar el enlace"></button>
+        </div>
+        <div id="hint">
+          <p id="hint-text"></p>
+        </div>
+        <div id="catch" class="catch"></div>
+        <div id="about" class="about"></div>
+        <div id="options" class="options">
+          <fieldset class="seg" id="format">
+            <legend class="sr">Formato</legend>
+            <label><input type="radio" name="format" value="mp4" /><span>Vídeo</span></label>
+            <label><input type="radio" name="format" value="mp3" /><span>Solo audio</span></label>
+          </fieldset>
+          <fieldset class="chips" id="quality"></fieldset>
+          <button class="go" id="go">Descargar<small id="go-what"></small></button>
+        </div>
+      </form>
+      <div id="engines" class="engines" role="status" hidden></div>
+    </aside>
+
+    <main>
+      <nav aria-label="Secciones" data-tauri-drag-region>
+        <button data-view="queue" aria-current="page">Descargas</button>
+        <button data-view="history">Historial</button>
+        <button data-view="settings">Ajustes</button>
+      </nav>
+
+      <section id="view-queue">
+        <ul id="queue" class="jobs"></ul>
+        <div id="queue-empty" class="empty" hidden></div>
+      </section>
+
+      <section id="view-history" hidden>
+        <div class="find">
+          <label class="sr" for="search">Buscar en el historial</label>
+          <input id="search" type="search" placeholder="Buscar por título o autor" />
+          <button id="clear-history">Vaciar</button>
+        </div>
+        <div id="history"></div>
+        <p id="history-empty" class="quiet" hidden></p>
+      </section>
+
+      <section id="view-settings" hidden>
+        <form id="settings"></form>
+      </section>
+
+      <footer id="foot">
+        <button id="open-folder" class="path" title="Abrir la carpeta de descargas"></button>
+        <button id="clear-done" hidden>Quitar las terminadas</button>
+      </footer>
+    </main>
+
+    <div class="win">
+      <button id="min" aria-label="Minimizar"></button>
+      <button id="max" aria-label="Maximizar"></button>
+      <button id="close" aria-label="Cerrar"></button>
+    </div>
+    <div id="toast" role="alert" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

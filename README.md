@@ -1,0 +1,51 @@
+# Ladronzuelo
+
+Descargador de vídeo y audio para Windows. Pegas un enlace de YouTube, X, TikTok, Twitch, Instagram, SoundCloud o casi cualquier otro sitio y lo guarda en MP4 o MP3.
+
+![Ladronzuelo con una descarga en marcha](docs/captura.png)
+
+Por debajo usa [yt-dlp](https://github.com/yt-dlp/yt-dlp) y [ffmpeg](https://ffmpeg.org). La aplicación está hecha en Rust con [Tauri](https://tauri.app).
+
+## Qué hace
+
+- Cola con pausa, reintentos y varias descargas a la vez. Si la cierras a medias, al volver sigues por donde ibas.
+- Listas y canales enteros, eligiendo qué vídeos quieres.
+- Recorte sobre los fotogramas del vídeo, con sus capítulos marcados.
+- Subtítulos dentro del vídeo o en un SRT.
+- Sesión del navegador para sitios que piden cuenta.
+- `Ctrl+Mayús+D` descarga el enlace copiado sin abrir la ventana.
+- Cada descarga se tiñe con el color de su miniatura.
+
+La primera vez que se abre descarga yt-dlp y ffmpeg de sus publicaciones de GitHub y comprueba su SHA-256. Si no encuentra Node 22 o posterior, también descarga Deno, porque YouTube necesita un motor de JavaScript.
+
+## Desarrollo
+
+Hace falta Rust, Node y las herramientas de compilación de C++ de Visual Studio.
+
+```sh
+npm install
+npm run tauri dev      # abrir en modo desarrollo
+npm run tauri build    # crear el instalador
+cd src-tauri && cargo test
+```
+
+| Dónde | Qué |
+|---|---|
+| `src/link.ts` | Panel del enlace: leer, elegir calidad y descargar |
+| `src/trim.ts` | Tira de fotogramas y recorte |
+| `src/queue.ts` | Tarjetas de la cola |
+| `src/pixel.ts` | El dibujo en píxeles: relieve, luz, trama y piezas |
+| `src/scene.ts` | La pared, el titular y el ladrón: color, gestos y mirada |
+| `src/sprites.ts` | Piezas sueltas de la interfaz: manos, ojos, saco, bordes |
+| `src-tauri/src/queue.rs` | Cola y órdenes a yt-dlp |
+| `src-tauri/src/info.rs` | Lectura de enlaces y listas |
+| `src-tauri/src/art.rs` | Miniaturas guardadas y su color dominante |
+| `src-tauri/src/engines.rs` | Descarga y actualización de yt-dlp, ffmpeg y Deno |
+| `src-tauri/src/cookies.rs` | Sesión del navegador y mensajes de error |
+| `src-tauri/src/store.rs` | Ajustes, historial y cola en disco |
+
+Los datos se guardan en `%APPDATA%\com.miwel.ladronzuelo`. La primera vez copia los ajustes y el historial de la versión 1, si los encuentra.
+
+Los iconos se pintan con el mismo dibujo que sale en la ventana: `npm run icono` los rehace (hace falta Node 22.18 o posterior).
+
+Las letras de píxel son [Jacquard 24](https://fonts.google.com/specimen/Jacquard+24) y [Jersey 10](https://fonts.google.com/specimen/Jersey+10), con licencia OFL. Las películas de la captura son de [Blender Studio](https://studio.blender.org) (CC BY).

@@ -1,0 +1,436 @@
+@font-face {
+  font-family: 'Jacquard 24';
+  src: url('./fonts/jacquard-24.woff2') format('woff2');
+  font-display: block;
+}
+@font-face {
+  font-family: 'Jersey 10';
+  src: url('./fonts/jersey-10.woff2') format('woff2');
+  font-display: block;
+}
+
+:root {
+  color-scheme: light dark;
+  /* Un píxel de pantalla, y el píxel gordo con el que se dibuja todo. Los pone sprites.ts. */
+  --d: 1px;
+  --f: 2px;
+  --bg: light-dark(#e6e0cf, #100f0e);
+  --ink: light-dark(#15130f, #ece6d6);
+  --soft: light-dark(#5b5546, #a09984);
+  --fill: light-dark(#d5cdb8, #1e1c18);
+  --fill-2: light-dark(#c0b69c, #322f28);
+  --bad: light-dark(#8f1d0c, #ff8b73);
+  --show: 'Jacquard 24', 'Old English Text MT', serif;
+  --label: 'Jersey 10', 'Bahnschrift', 'Segoe UI', sans-serif;
+  --text: 'Bahnschrift', 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+  /* Las letras de píxel solo se ven nítidas en múltiplos exactos de su rejilla. */
+  --big: calc(24 * var(--f)) / 1 var(--show);
+  --tag: calc(10 * var(--f)) / 1 var(--label);
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+/* Lo que lleva el color de un vídeo trae su tono, croma y luz. Aquí sale toda su
+   paleta, con la luz fijada para que la tinta se lea sobre cualquier color. */
+.tint {
+  --vivid: oklch(var(--l) var(--c) var(--h));
+  --night: oklch(0.15 0.012 var(--h));
+  --paper: oklch(0.93 0.02 var(--h));
+  --on: light-dark(oklch(0.18 0.02 var(--h)), oklch(0.94 0.015 var(--h)));
+  --plate: light-dark(oklch(0.86 calc(var(--c) * 0.36) var(--h)), oklch(0.215 calc(var(--c) * 0.26) var(--h)));
+  --juice: light-dark(oklch(var(--l) calc(var(--c) * 0.9) var(--h)), oklch(0.42 calc(var(--c) * 0.72) var(--h)));
+  --press: light-dark(var(--night), var(--vivid));
+  --press-on: light-dark(var(--paper), var(--night));
+  --groove: light-dark(oklch(0.18 0.02 var(--h) / 0.14), oklch(0.94 0.015 var(--h) / 0.13));
+}
+
+* { box-sizing: border-box; min-width: 0; font-synthesis: none; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / clamp(430px, min(34vw, 62vh), 540px) minmax(0, 1fr);
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.4 var(--text);
+  font-stretch: 90%;
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+h1, h2, h3, p, ul, fieldset, legend { margin: 0; padding: 0; border: 0; font-weight: 400; }
+ul { list-style: none; }
+b { font-weight: 600; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Sin esquinas redondas: a cada una le falta un píxel gordo. */
+button, select, kbd, .tag, .seg, .chips, .seg span, .chips span, input:is([type='text'], [type='search']), .field, #toast {
+  --b: var(--fill);
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(var(--b) 0 0) 0 50% / 100% calc(100% - 2 * var(--f)) no-repeat,
+    linear-gradient(var(--b) 0 0) 50% 0 / calc(100% - 2 * var(--f)) 100% no-repeat;
+}
+button, input, select { font: inherit; font-stretch: inherit; color: inherit; }
+button { height: calc(20 * var(--f)); padding: 0 calc(8 * var(--f)); font: var(--tag); white-space: nowrap; }
+button:hover { --b: var(--fill-2); }
+button:active { translate: 0 var(--f); }
+input:is([type='text'], [type='search']), select { height: calc(20 * var(--f)); padding: 0 12px; user-select: text; }
+::placeholder { color: var(--soft); opacity: 1; }
+::selection { background: var(--ink); color: var(--bg); }
+:focus-visible { outline: var(--f) solid var(--ink); outline-offset: var(--f); }
+
+::-webkit-scrollbar { width: 14px; }
+::-webkit-scrollbar-thumb { border: solid transparent; border-width: 0 4px; background: var(--fill-2) content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--soft); }
+
+.icon, .icon svg { display: block; width: calc(12 * var(--f)); height: calc(12 * var(--f)); fill: currentColor; }
+.tool { --b: transparent; display: grid; place-items: center; flex: none; width: calc(20 * var(--f)); padding: 0; }
+
+/* ---------------------------------------------------------------- la escena */
+
+#wall, .thief canvas { position: absolute; image-rendering: pixelated; pointer-events: none; }
+.pane {
+  --tall: 86;
+  color-scheme: dark;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0 28px;
+  color: var(--on);
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.pane :focus-visible { outline-color: var(--on); }
+h1 { flex: none; height: 46px; font: calc(24 * var(--d)) / 46px var(--show); }
+.pane form { flex: 1 0 auto; display: flex; flex-direction: column; }
+.pane form > :not(.catch) { flex: none; }
+
+/* El titular se pinta en la pared. Este texto le guarda el sitio y es el que se lee en voz alta. */
+#ask { align-self: center; color: transparent; margin-bottom: calc(3 * var(--u)); font: calc(24 * var(--u)) / calc(21 * var(--u)) var(--show); text-align: center; white-space: nowrap; user-select: none; }
+#ask span { display: block; width: fit-content; margin: 0 auto; }
+.thief { position: relative; z-index: 2; width: 100%; height: calc(var(--tall) * var(--u)); pointer-events: none; }
+
+/* El campo es el papel al que se agarra. */
+.field { --b: #e9e2d0; position: relative; display: flex; align-items: center; height: calc(13 * var(--u) + 40px); padding: calc(12 * var(--u)) 6px 0 0; color: #15130f; view-transition-name: field; }
+.field:focus-within { outline: var(--f) solid var(--on); outline-offset: var(--f); }
+.field input { --b: transparent; flex: 1; height: 100%; padding: 0 14px 4px; font-size: 17px; outline: 0; }
+.field ::placeholder { color: #5b5546; }
+.field ::selection { background: #15130f; color: #e9e2d0; }
+.field .tool:hover { --b: #15130f; color: #e9e2d0; }
+.field .tool:focus-visible { outline-color: #15130f; }
+
+#hint { display: grid; gap: 12px; margin-top: 20px; }
+#hint button { --b: var(--press); justify-self: start; color: var(--press-on); }
+#hint button:hover { --b: var(--paper); }
+kbd { --b: var(--groove); display: inline-block; padding: calc(3 * var(--f)) calc(4 * var(--f)); font: var(--tag); }
+
+/* Qué se ve en cada momento, y en qué orden */
+[data-state='empty'] form, [data-state='error'] form { justify-content: center; padding-bottom: 46px; }
+[data-state='empty'] :is(#catch, #about, #options, #clear), [data-state='error'] :is(#catch, #about, #options, #paste) { display: none; }
+:is([data-state='reading'], [data-state='video'], [data-state='list']) :is(#ask, #hint, #paste) { display: none; }
+/* Con un enlace dentro, la foto cede el sitio que falte: el botón se ve siempre. */
+:is([data-state='reading'], [data-state='video'], [data-state='list']) {
+  form { flex: 1 1 0; min-height: 440px; }
+  .field { --b: oklch(0.12 0.012 var(--h)); order: -1; height: calc(24 * var(--f)); padding: 0 calc(2 * var(--f)) 0 0; color: var(--on); }
+  .field input { padding: 0 12px; font-size: 15px; }
+  .field ::selection { background: var(--on); color: var(--night); }
+  .field .tool:hover { --b: var(--press); color: var(--press-on); }
+}
+.drop .field { outline: calc(2 * var(--f)) dashed var(--on); outline-offset: calc(2 * var(--f)); }
+
+/* ---------------------------------------------------------------- lo que hay en el enlace */
+
+.catch { position: relative; z-index: 1; flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; background: oklch(0.12 0.012 var(--h)); overflow: hidden; }
+.catch > * { flex: none; }
+.catch .shot { flex: 0 1 auto; aspect-ratio: 16 / 9; min-height: 90px; background: none; }
+.catch img { position: absolute; inset: 0; }
+.catch img.in { animation: mesh 0.42s steps(1); mask-size: calc(8 * var(--f)); }
+.catch img.tall { object-fit: contain; }
+/* Aparece en trama: cada paso llena unos cuantos puntos más. */
+@keyframes mesh {
+  0% { mask-image: var(--mesh-1); }
+  14% { mask-image: var(--mesh-2); }
+  28% { mask-image: var(--mesh-3); }
+  42% { mask-image: var(--mesh-4); }
+  56% { mask-image: var(--mesh-5); }
+  70% { mask-image: var(--mesh-6); }
+  85% { mask-image: var(--mesh-7); }
+}
+.frame { position: absolute; top: 50%; left: 50%; translate: -50% -50%; background-repeat: no-repeat; }
+.tag {
+  --b: var(--night);
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  max-width: calc(100% - 16px);
+  padding: calc(3 * var(--f)) calc(4 * var(--f));
+  color: var(--paper);
+  font: var(--tag);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.strip { position: relative; height: calc(28 * var(--f)); touch-action: none; cursor: ew-resize; }
+.frames { display: flex; height: 100%; overflow: hidden; }
+.frames i { flex: 1 0 auto; background-repeat: no-repeat; }
+.frames.ruler { background: repeating-linear-gradient(90deg, var(--groove) 0 var(--f), transparent var(--f) 5%) 0 100% / 100% 14px no-repeat; }
+.strip b { position: absolute; bottom: 0; width: calc(2 * var(--f)); height: 12px; margin-left: calc(-1 * var(--f)); background: var(--vivid); pointer-events: none; }
+.cut { position: absolute; inset: 0 auto 0 0; background: oklch(0.12 0.012 var(--h)); mask: var(--veil) 0 0 / calc(4 * var(--f)); }
+.cut.end { inset: 0 0 0 auto; }
+.hold { position: absolute; top: 0; width: 28px; height: 100%; margin-left: -10px; }
+.hold.end { margin-left: -18px; }
+.hold:focus-visible { outline-offset: calc(-1 * var(--f)); }
+.hold .hand { position: absolute; top: 50%; left: 50%; translate: -50% -50%; rotate: -90deg; }
+.hold.end .hand { rotate: 90deg; }
+.times { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px; }
+.times output { flex: 1; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.times .time { --b: var(--groove); width: calc(38 * var(--f)); height: calc(16 * var(--f)); padding: 0 6px; font: var(--tag); text-align: center; }
+
+.pick { display: flex; align-items: center; gap: 4px; padding: calc(12 * var(--u) + 6px) 8px 6px 14px; font: var(--tag); }
+.pick span { margin-right: auto; }
+.pick button, .about button { --b: var(--groove); height: calc(16 * var(--f)); padding: 0 calc(6 * var(--f)); }
+.pick button:hover, .about button:hover { --b: var(--press); color: var(--press-on); }
+.catch.list { flex: 1 1 0; }
+.catch .entries { flex: 1 1 0; overflow-y: auto; padding: 0 2px 6px 6px; }
+.entries::-webkit-scrollbar-thumb { background-color: var(--on); }
+.entries label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; height: 34px; padding: 0 8px; content-visibility: auto; contain-intrinsic-size: auto 34px; }
+.entries label:hover { background: var(--groove); }
+.entries span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entries small { font: var(--tag); }
+.entries input { display: grid; place-items: center; width: calc(11 * var(--f)); height: calc(11 * var(--f)); margin: 0; appearance: none; background: none; border: var(--f) solid var(--on); }
+.entries input:checked { border-color: var(--press); }
+.entries input:checked::before { content: ''; width: calc(5 * var(--f)); height: calc(5 * var(--f)); background: var(--press); }
+.entries label:has(input:not(:checked)) :is(span, small) { opacity: 0.68; }
+
+.about { margin: 12px 0 10px; }
+.about h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 600; font-size: 18px; line-height: 1.22; overflow-wrap: anywhere; }
+.about p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; }
+.about span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- opciones */
+
+.options { display: grid; gap: 8px; margin-top: auto; padding-bottom: 22px; }
+.seg, .chips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: calc(2 * var(--f)); }
+.pane :is(.seg, .chips) { --b: oklch(0.12 0.012 var(--h)); }
+.seg input, .chips input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span, .chips span { --b: transparent; display: grid; place-items: center; height: calc(18 * var(--f)); padding: 0 calc(6 * var(--f)); font: var(--tag); white-space: nowrap; }
+.chips span { align-content: center; gap: calc(2 * var(--f)); height: calc(28 * var(--f)); padding: 0; }
+.chips b { font-weight: 400; }
+.chips small { font: inherit; opacity: 0.72; }
+.seg label:hover span, .chips label:hover span { --b: var(--groove, var(--fill-2)); }
+:is(.seg, .chips) input:checked + span { --b: var(--press, var(--ink)); color: var(--press-on, var(--bg)); }
+:is(.seg, .chips) input:checked + span small { opacity: 1; }
+:is(.seg, .chips) input:focus-visible + span { outline: var(--f) solid var(--on, var(--ink)); outline-offset: var(--f); }
+
+/* El botón grande va a brocha: los lados salen mordidos. */
+.go { --b: transparent !important; position: relative; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: calc(36 * var(--f)); margin-top: 4px; padding: 0 calc(12 * var(--f)); color: var(--press-on); font: var(--big); }
+.go::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--press);
+  mask:
+    var(--torn-a) 0 0 / calc(8 * var(--f)) calc(48 * var(--f)) no-repeat,
+    linear-gradient(#000 0 0) 50% 0 / calc(100% - 16 * var(--f) + 2px) 100% no-repeat,
+    var(--torn-b) 100% 0 / calc(8 * var(--f)) calc(48 * var(--f)) no-repeat;
+}
+.go:hover::before { background: var(--paper); }
+.go small { font: var(--tag); overflow: hidden; text-overflow: ellipsis; }
+
+.engines { flex: none; display: grid; gap: 10px; margin: 0 -28px; padding: 14px 28px 18px; background: oklch(0.12 0.012 var(--h)); }
+.engines button { --b: var(--vivid); justify-self: start; color: var(--night); }
+.bar { height: calc(5 * var(--f)); background: var(--groove); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--vivid); transform-origin: 0 50%; }
+
+/* ---------------------------------------------------------------- lado derecho */
+
+main { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+nav { display: flex; align-items: center; gap: calc(11 * var(--f)); height: calc(36 * var(--f)); padding: 6px 150px 0 28px; }
+nav button { --b: transparent !important; position: relative; height: calc(26 * var(--f)); padding: 0; font: var(--big); color: var(--soft); }
+nav button:is(:hover, [aria-current]) { color: var(--ink); }
+nav button[aria-current]::after { content: ''; position: absolute; inset: auto 0 calc(-1 * var(--f)) 0; height: calc(4 * var(--f)); background: currentColor; mask: var(--scratch) 0 0 / calc(64 * var(--f)) 100%; }
+.win { position: fixed; z-index: 20; top: 0; right: 0; display: flex; }
+.win button { --b: transparent; display: grid; place-items: center; width: 46px; height: 38px; padding: 0; translate: none; }
+.win button:hover { --b: var(--fill-2); }
+.win #close:hover { --b: #b3200e; color: #fff; }
+section { padding: 14px 14px 24px 28px; overflow-y: auto; scrollbar-gutter: stable; }
+section h2 { font: var(--big); }
+.quiet { color: var(--soft); }
+
+footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 20px 14px 16px; }
+footer button { --b: transparent; }
+.path { display: flex; align-items: center; gap: 6px; color: var(--soft); }
+.path b { overflow: hidden; text-overflow: ellipsis; font-weight: 400; line-height: 1.2; color: var(--ink); }
+
+.shot { position: relative; height: auto; padding: 0; background: var(--groove); overflow: hidden; }
+button.shot:hover { background: var(--groove); }
+button.shot:active { translate: none; }
+.shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.shot img:not([src]) { visibility: hidden; }
+.shot .icon { position: absolute; inset: 0; width: calc(24 * var(--f)); height: calc(24 * var(--f)); margin: auto; padding: calc(6 * var(--f)); background: var(--night); color: var(--paper); opacity: 0; }
+.shot:enabled:is(:hover, :focus-visible) .icon { opacity: 1; }
+.shot:focus-visible { outline-offset: calc(-2 * var(--f)); outline-color: var(--paper); }
+.tint .tool:hover { --b: var(--groove); }
+
+.jobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 470px), 1fr)); gap: 14px; }
+.job { --photo: 160px; position: relative; display: grid; grid-template-columns: var(--photo) minmax(0, 1fr); min-height: 90px; color: var(--on); }
+.job :focus-visible { outline-color: var(--on); }
+.job > :is(.shot, .run) { background: var(--plate); }
+.job .shot { clip-path: polygon(var(--f) 0, 100% 0, 100% 100%, var(--f) 100%, var(--f) calc(100% - var(--f)), 0 calc(100% - var(--f)), 0 var(--f), var(--f) var(--f)); }
+/* La foto se adapta a la tarjeta, no al revés, y se deshace en su propio color. */
+.job .shot img {
+  position: absolute;
+  inset: 0;
+  mask:
+    linear-gradient(#000 0 0) 0 0 / calc(100% - 16 * var(--f) + 0.5px) 100% no-repeat,
+    var(--fade) 100% 0 / calc(16 * var(--f)) calc(4 * var(--f)) repeat-y;
+}
+.job:is([data-status='running'], [data-status='retrying'], [data-status='done']) .shot { background: var(--juice); }
+/* Pisa la foto un píxel: con la pantalla al 125 % asomaría una raya entre las dos. */
+.run { position: relative; margin-left: -1px; overflow: hidden; clip-path: polygon(0 0, calc(100% - var(--f)) 0, calc(100% - var(--f)) var(--f), 100% var(--f), 100% calc(100% - var(--f)), calc(100% - var(--f)) calc(100% - var(--f)), calc(100% - var(--f)) 100%, 0 100%); }
+/* El color sale de la foto. Una mano asoma por detrás de la tarjeta y tira de él. */
+.pour, .pull { position: absolute; transition: transform 0.25s steps(6), background-color 0.2s; }
+.pour {
+  inset: 0 calc(-16 * var(--f)) 0 0;
+  background: var(--juice);
+  transform: translateX(calc((100% - 16 * var(--f) - 40px) * (var(--p) - 1)));
+  mask:
+    linear-gradient(#000 0 0) 0 0 / calc(100% - 16 * var(--f) + 0.5px) 100% no-repeat,
+    var(--fade) 100% 0 / calc(16 * var(--f)) calc(4 * var(--f)) repeat-y;
+}
+.pull { inset: calc(-8 * var(--f)) 0 auto var(--photo); transform: translateX(calc((100% - 40px) * (var(--p) - 1))); pointer-events: none; }
+.pull .hand { position: absolute; right: calc(-4 * var(--f)); }
+.job:not([data-status='running']) .pull { visibility: hidden; }
+[data-status='queued'] .pour, [data-status='error'] .pour { visibility: hidden; }
+[data-status='paused'] .pour { background: var(--groove); }
+.info { position: relative; display: flex; align-items: center; gap: 2px; height: 100%; padding: 0 8px 0 12px; }
+.words { flex: 1; }
+.name { font-weight: 600; font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note { margin-top: 4px; font: var(--tag); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-status='error'] .note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; white-space: normal; font: 14px/1.35 var(--text); color: var(--bad); }
+[data-status='error'] .words { padding: 12px 0; }
+/* Lo que sale mal se queda sin color. */
+.job[data-status='error'] { --c: 0.008 !important; }
+[data-status='error'] img { filter: grayscale(1) contrast(1.15); }
+.pct { padding: 0 6px 0 12px; font: calc(20 * var(--f)) / 1 var(--label); }
+.pct:empty { display: none; }
+.acts { display: flex; }
+
+.hand { display: block; width: calc(29 * var(--f)); height: calc(21 * var(--f)); background: var(--hand) 0 0 / 500% 100% no-repeat; }
+[data-wait='true'] .hand { animation: tap 1s steps(1) infinite; }
+/* Tamborilea mientras se espera. */
+@keyframes tap {
+  0%, 85%, 100% { background-position-x: 0; }
+  45% { background-position-x: 25%; }
+  55% { background-position-x: 50%; }
+  65% { background-position-x: 75%; }
+  75% { background-position-x: 100%; }
+}
+
+.empty { display: grid; justify-items: center; align-content: center; gap: 6px; height: 100%; padding-bottom: 40px; text-align: center; color: var(--soft); }
+.empty h2 { margin-top: 16px; color: var(--ink); }
+.sack { position: relative; width: calc(112 * var(--f)); height: calc(80 * var(--f)); background: var(--sack) 0 0 / 100% 100%; }
+/* La única que vive dentro. Sale, da una vuelta y se posa en el borde. */
+.moth { position: absolute; left: calc(68 * var(--f)); top: calc(2 * var(--f)); width: calc(11 * var(--f)); height: calc(8 * var(--f)); background: var(--moth) 100% 0 / 200% 100%; animation: flap 0.24s steps(1) 22, fly 5.3s steps(9); }
+@keyframes flap { 0% { background-position-x: 0; } 50% { background-position-x: 100%; } }
+@keyframes fly {
+  0% { transform: translate(calc(-22 * var(--f)), calc(12 * var(--f))); opacity: 0; }
+  4% { opacity: 1; }
+  25% { transform: translate(calc(-34 * var(--f)), calc(-16 * var(--f))); }
+  50% { transform: translate(calc(8 * var(--f)), calc(-26 * var(--f))); }
+  75% { transform: translate(calc(26 * var(--f)), calc(-8 * var(--f))); }
+}
+
+/* ---------------------------------------------------------------- historial */
+
+.find { display: flex; gap: 8px; margin-bottom: 18px; }
+.find input { flex: 1; }
+#history h2 { margin: 24px 0 12px; }
+#history h2:first-child { margin-top: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 14px; }
+.tile {
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  background: var(--plate);
+  color: var(--on);
+  clip-path: polygon(var(--f) 0, calc(100% - var(--f)) 0, calc(100% - var(--f)) var(--f), 100% var(--f), 100% calc(100% - var(--f)), calc(100% - var(--f)) calc(100% - var(--f)), calc(100% - var(--f)) 100%, var(--f) 100%, var(--f) calc(100% - var(--f)), 0 calc(100% - var(--f)), 0 var(--f), var(--f) var(--f));
+  content-visibility: auto;
+  contain-intrinsic-size: auto 224px;
+}
+.tile:is(:hover, :focus-within) { background: var(--juice); }
+.tile .shot, .tile button.shot:hover { aspect-ratio: 16 / 9; background: none; }
+.tile .shot img { mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 12 * var(--f) + 0.5px) no-repeat, var(--fall) 0 100% / calc(4 * var(--f)) calc(12 * var(--f)) repeat-x; }
+.tile .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin: 6px 12px 0; font-size: 14.5px; line-height: 1.3; white-space: normal; }
+.tile .note { margin: 6px 12px 0; }
+.tile .acts { padding: 4px 5px 6px; }
+
+/* ---------------------------------------------------------------- ajustes */
+
+.group { max-width: 660px; margin-bottom: 36px; }
+.group h2 { margin-bottom: 8px; }
+.set { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 56px; padding: 8px 0; }
+.set + .set { background: repeating-linear-gradient(90deg, var(--fill-2) 0 var(--f), transparent var(--f) calc(3 * var(--f))) 0 0 / 100% var(--f) no-repeat; }
+.set > span { overflow-wrap: anywhere; }
+.set small { display: block; font-size: 13.5px; line-height: 1.35; color: var(--soft); }
+.set > :not(span) { flex: none; }
+.set .seg { grid-auto-columns: auto; }
+.set .seg span { height: calc(16 * var(--f)); }
+.set select { min-width: 168px; appearance: none; padding-right: 34px; font: var(--tag); }
+.set input[type='text'] { width: 168px; }
+
+/* El interruptor es un ojo: cerrado cuando está apagado. */
+.switch { width: calc(34 * var(--f)); height: calc(18 * var(--f)); margin: 0; appearance: none; background: var(--eye) 0 100% / 100% 200% no-repeat; }
+.switch:checked { background-position-y: 0; }
+
+#toast { --b: var(--ink); position: fixed; z-index: 30; left: 50%; bottom: 24px; translate: -50% 0; max-width: min(520px, calc(100% - 48px)); padding: 13px 20px; color: var(--bg); text-align: center; animation: pop 0.2s steps(4); }
+@keyframes pop { from { transform: translateY(calc(12 * var(--f))); } }
+
+/* ---------------------------------------------------------------- paso de una vista a otra */
+
+::view-transition-group(*) { animation-duration: 0.34s; animation-timing-function: cubic-bezier(0.3, 0, 0.15, 1); }
+::view-transition-group(loot) { z-index: 9; animation-duration: 0.5s; }
+::view-transition-old(root) { animation: none; }
+::view-transition-new(root) { animation: mesh 0.3s steps(1); mask-size: calc(8 * var(--f)); mix-blend-mode: normal; }
+/* Se puede seguir pulsando mientras algo se mueve. */
+::view-transition { pointer-events: none; }
+
+/* ---------------------------------------------------------------- ventana estrecha o baja */
+
+@media (max-width: 1040px) {
+  nav { gap: calc(10 * var(--f)); }
+  nav button { height: calc(20 * var(--f)); font: var(--tag); }
+}
+@media (max-width: 819px) {
+  body { display: block; overflow-y: auto; }
+  .pane { overflow: hidden; padding: 0 20px; }
+  .pane form { flex: none !important; width: 100%; min-height: 0; max-width: 480px; margin: 0 auto; }
+  .pane .catch { flex: none; }
+  .pane .entries { flex: none; height: 270px; }
+  [data-state='empty'] form, [data-state='error'] form { padding: 12px 0 28px; }
+  .engines { margin: 0 -20px; padding-inline: 20px; }
+  main { display: block; padding-top: 22px; }
+  nav { height: auto; padding: 12px 20px 4px; }
+  section { padding: 12px 20px 20px; overflow: visible; }
+  .empty { padding: 20px 0; }
+}
+@media (max-width: 520px) {
+  .job { --photo: 104px; }
+  .set:has(.seg) { flex-wrap: wrap; gap: 6px; }
+}
+/* Sin altura para todo, el que sobra es él. */
+@media (min-width: 820px) and (max-height: 669px) {
+  :is([data-state='reading'], [data-state='video'], [data-state='list']) {
+    .thief { display: none; }
+    .catch { margin-top: 14px; }
+    .pick { padding-top: 8px; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; transition: none !important; }
+}

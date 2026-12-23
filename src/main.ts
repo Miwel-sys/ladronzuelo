@@ -1,0 +1,78 @@
+import { listen } from '@tauri-apps/api/event';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { api, type Engines, type HistoryEntry, type Job } from './api';
+import { mountHistory, renderHistory } from './history';
+import { mountLink, offerClipboard, take } from './link';
+import { mountQueue, onShowQueue, renderQueue, updateJob } from './queue';
+import { loadSettings, renderFolder, renderSettings } from './settings';
+import { mountSprites } from './sprites';
+import { $, act, h, icon, size, toast } from './util';
+
+const win = getCurrentWindow();
+mountSprites();
+$('min').append(icon('min'));
+$('max').append(icon('max'));
+$('close').append(icon('shut'));
+$('min').onclick = () => win.minimize();
+$('max').onclick = () => win.toggleMaximize();
+$('close').onclick = () => win.close();
+
+const tabs = [...document.querySelectorAll<HTMLButtonElement>('nav button')];
+function show(view: string) {
+  for (const b of tabs) {
+    const on = b.dataset.view === view;
+    $(`view-${b.dataset.view}`).hidden = !on;
+    if (on) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  }
+  $('foot').hidden = view !== 'queue';
+  if (view === 'settings') renderSettings().catch(toast);
+}
+for (const b of tabs) b.onclick = () => show(b.dataset.view!);
+
+function renderEngines(e: Engines) {
+  const el = $('engines');
+  // Con todo instalado se puede trabajar, aunque no haya conexión para actualizar.
+  el.hidden = e.ready && !e.step;
+  if (e.step) {
+    const bar = h('i');
+    bar.style.transform = `scaleX(${e.total ? e.done / e.total : 0})`;
+    el.replaceChildren(
+      h('p', {}, `Bajando ${e.step}, ${size(e.done) || '0 MB'} de ${size(e.total)}.${e.ready ? '' : ' Solo pasa la primera vez.'}`),
+      h('div', { className: 'bar' }, bar),
+    );
+  } else if (e.error) {
+    el.replaceChildren(h('p', {}, e.error), act('Reintentar', () => api.updateEngines()));
+  } else {
+    el.replaceChildren(h('p', {}, 'Preparando las herramientas…'));
+  }
+}
+
+async function start() {
+  // La pared lleva el titular pintado: la letra tiene que estar antes.
+  await Promise.all([loadSettings(), document.fonts.load('24px "Jacquard 24"')]);
+  mountQueue();
+  mountHistory(take);
+  mountLink();
+  onShowQueue(() => show('queue'));
+  $('open-folder').onclick = () => api.openFolder().catch(toast);
+  $('clear-done').onclick = () => api.clearDone().catch(toast);
+
+  await Promise.all([
+    listen<Job[]>('queue', (e) => renderQueue(e.payload)),
+    listen<Job>('job', (e) => updateJob(e.payload)),
+    listen<HistoryEntry[]>('history', (e) => renderHistory(e.payload)),
+    listen<Engines>('engines', (e) => renderEngines(e.payload)),
+  ]);
+  const [jobs, past, engines] = await Promise.all([api.queue(), api.history(), api.engines(), renderFolder(), document.fonts.ready]);
+  renderQueue(jobs);
+  renderHistory(past);
+  renderEngines(engines);
+  $('url').focus();
+  await api.ready();
+  if (engines.ready) offerClipboard().catch(() => {});
+}
+start().catch((e) => {
+  toast(e);
+  api.ready();
+});
