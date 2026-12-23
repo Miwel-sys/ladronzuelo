@@ -1999,7 +1999,7 @@ dependencies = [
 
 [[package]]
 name = "ladronzuelo"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "flate2",
  "image",
@@ -2015,6 +2015,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "ureq",
+ "windows-sys 0.61.2",
  "zip",
 ]
 

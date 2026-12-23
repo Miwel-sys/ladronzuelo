@@ -5,6 +5,7 @@
 // 24 px por eme y cada píxel pasa a ser un cuadrado de la fuente, así que a 24 px o a un
 // múltiplo cae entera en la pantalla. Las minúsculas son mayúsculas más bajas.
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import opentype from 'opentype.js';
 
 const { Font, Glyph, Path } = opentype;
@@ -77,7 +78,7 @@ const hash = (a, b) => {
 };
 
 /** Pinta una letra. La `pass` 0 es la de siempre; las demás tiemblan distinto. */
-function draw(ch, pass = 0) {
+export function draw(ch, pass = 0) {
   if (ch === ' ') return { px: new Set(), adv: 6 };
   const id = CHARS.indexOf(ch) + 1;
   const [base, mark] = ch.normalize('NFD');
@@ -151,28 +152,31 @@ function outline(px) {
   return path;
 }
 
-const glyph = (name, { px, adv }, unicode) => new Glyph({ name, unicode, advanceWidth: adv * PX, path: outline(px) });
-const glyphs = [new Glyph({ name: '.notdef', advanceWidth: 8 * PX, path: new Path() })];
-const index = {};
-for (const ch of CHARS) {
-  const code = ch.codePointAt(0);
-  index[ch] = glyphs.push(glyph(`uni${code.toString(16).toUpperCase().padStart(4, '0')}`, draw(ch), code)) - 1;
-}
-const groups = TWICE.map((spec) => {
-  const letters = [...spec.matchAll(/(\D)(\d?)/g)].map(([, ch, pass]) => ({ ch, pass: +pass }));
-  const all = { px: new Set(), adv: 0 };
-  for (const { ch, pass } of letters) {
-    const one = draw(ch, pass);
-    for (const p of one.px) {
-      const [x, y] = p.split(',').map(Number);
-      all.px.add(`${x + all.adv},${y}`);
-    }
-    all.adv += one.adv;
+function build() {
+  const glyph = (name, { px, adv }, unicode) => new Glyph({ name, unicode, advanceWidth: adv * PX, path: outline(px) });
+  const glyphs = [new Glyph({ name: '.notdef', advanceWidth: 8 * PX, path: new Path() })];
+  const index = {};
+  for (const ch of CHARS) {
+    const code = ch.codePointAt(0);
+    index[ch] = glyphs.push(glyph(`uni${code.toString(16).toUpperCase().padStart(4, '0')}`, draw(ch), code)) - 1;
   }
-  const text = letters.map((l) => l.ch).join('');
-  return { sub: letters.map((l) => index[l.ch]), by: glyphs.push(glyph(`grupo_${text.normalize('NFD').replace(/[^a-z]/g, '')}`, all)) - 1 };
-});
+  const groups = TWICE.map((spec) => {
+    const letters = [...spec.matchAll(/(\D)(\d?)/g)].map(([, ch, pass]) => ({ ch, pass: +pass }));
+    const all = { px: new Set(), adv: 0 };
+    for (const { ch, pass } of letters) {
+      const one = draw(ch, pass);
+      for (const p of one.px) {
+        const [x, y] = p.split(',').map(Number);
+        all.px.add(`${x + all.adv},${y}`);
+      }
+      all.adv += one.adv;
+    }
+    const text = letters.map((l) => l.ch).join('');
+    return { sub: letters.map((l) => index[l.ch]), by: glyphs.push(glyph(`grupo_${text.normalize('NFD').replace(/[^a-z]/g, '')}`, all)) - 1 };
+  });
 
-const font = new Font({ familyName: 'Ladronzuelo', styleName: 'Regular', unitsPerEm: EM * PX, ascender: 19 * PX, descender: -5 * PX, glyphs });
-for (const g of groups) for (const script of ['DFLT', 'latn']) font.substitution.add('liga', g, script);
-fs.writeFileSync(new URL('../src/fonts/ladronzuelo.otf', import.meta.url), Buffer.from(font.toArrayBuffer()));
+  const font = new Font({ familyName: 'Ladronzuelo', styleName: 'Regular', unitsPerEm: EM * PX, ascender: 19 * PX, descender: -5 * PX, glyphs });
+  for (const g of groups) for (const script of ['DFLT', 'latn']) font.substitution.add('liga', g, script);
+  fs.writeFileSync(new URL('../src/fonts/ladronzuelo.otf', import.meta.url), Buffer.from(font.toArrayBuffer()));
+}
+if (process.argv[1] === fileURLToPath(import.meta.url)) build();

@@ -1,8 +1,9 @@
-// Pinta los iconos y las imágenes del instalador con el mismo dibujo que sale en la ventana.
+// Pinta los iconos, el cartel de carga y las imágenes del instalador con el mismo dibujo que sale en la ventana.
 //   npm run icono
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { THIEF, crack, palette, plaster, tally, thief, wall } from '../src/pixel.ts';
+import { GRIP, THIEF, crack, hands, palette, plaster, tally, thief, wall } from '../src/pixel.ts';
+import { draw } from './letra.mjs';
 
 const OUT = new URL('../src-tauri/icons/', import.meta.url);
 const INK = palette({ h: 72, c: 0.115, l: 0.72 }, true);
@@ -91,7 +92,6 @@ const at = (size) => png(size >= 64 ? big : small[size % 24 === 0 ? 24 : size % 
 const save = (name, data) => fs.writeFileSync(new URL(name, OUT), data);
 
 save('32x32.png', at(32));
-save('ventana.png', at(64));
 save('128x128.png', at(128));
 save('128x128@2x.png', at(256));
 save('icon.png', at(512));
@@ -112,6 +112,70 @@ layers.forEach(({ size, data }, i) => {
   offset += data.length;
 });
 save('icon.ico', Buffer.concat([dir, ...layers.map((l) => l.data)]));
+
+/**
+ * El cartel de carga: él, agarrado a una tabla que pone «Cargando», recortado como una
+ * pegatina. Va por fotogramas de tonos (7 es transparente) y Rust los pinta tal cual.
+ */
+function placard() {
+  const EDGE = 3;
+  const BOARD = 46;
+  const w = THIEF.w + EDGE * 2;
+  const h = THIEF.ledge + BOARD + EDGE * 2;
+  const lamp = { x: 26, y: -14, z: 52, k: 1.3 };
+  const word = [];
+  let long = 0;
+  for (const [ch, pass] of [['C', 0], ['a', 0], ['r', 0], ['g', 0], ['a', 1], ['n', 0], ['d', 0], ['o', 0]]) {
+    const { px, adv } = draw(ch, pass);
+    for (const p of px) word.push([+p.split(',')[0] + long, -p.split(',')[1] - 1]);
+    long += adv;
+  }
+  const frame = (drop, look, tap, step) => {
+    const body = thief({ ...lamp, y: lamp.y - drop }, look);
+    const grip = hands(lamp, tap);
+    const out = new Uint8Array(w * h).fill(7);
+    const put = (x, y, t) => (out[(y + EDGE) * w + x + EDGE] = t);
+    for (let y = drop; y < THIEF.ledge; y++) for (let x = 0; x < THIEF.w; x++) if (body[(y - drop) * THIEF.w + x] >= 0) put(x, y, body[(y - drop) * THIEF.w + x]);
+    for (let y = 0; y < BOARD; y++) {
+      for (let x = 0; x < THIEF.w; x++) {
+        // Tabla mellada por los lados.
+        const nick = [0, 1, 0, 0, 2, 1, 0, 1][(y >> 2) % 8];
+        if (x >= nick && x < THIEF.w - nick) put(x, THIEF.ledge + y, 5);
+      }
+    }
+    for (const [x, y] of word) put(x + Math.round((THIEF.w - long) / 2) + 1, THIEF.ledge + 38 + y, 0);
+    // Una tira de color que va y viene.
+    const run = 26;
+    const from = 14 + Math.round((THIEF.w - 28 - run) * (0.5 - 0.5 * Math.cos(step * Math.PI * 2)));
+    for (let x = 14; x < THIEF.w - 14; x++) for (let y = 41; y < 43; y++) if ((x >= from && x < from + run) || (x + y) % 4 === 0) put(x, THIEF.ledge + y, x >= from && x < from + run ? VIVID : 3);
+    for (let y = 0; y < GRIP.h; y++) for (let x = 0; x < THIEF.w; x++) if (grip[y * THIEF.w + x] >= 0) put(x, y + GRIP.y, grip[y * THIEF.w + x]);
+    // Borde de pegatina, hueso por dentro y un filo negro: se ve sobre cualquier fondo.
+    const solid = out.slice();
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (solid[y * w + x] !== 7) continue;
+        let near = EDGE + 1;
+        for (let j = -EDGE; j <= EDGE; j++) {
+          for (let i = -EDGE; i <= EDGE; i++) {
+            const [a, b] = [x + i, y + j];
+            if (a >= 0 && b >= 0 && a < w && b < h && solid[b * w + a] !== 7) near = Math.min(near, Math.round(Math.hypot(i, j)));
+          }
+        }
+        if (near <= EDGE) out[y * w + x] = near < EDGE ? 5 : 0;
+      }
+    }
+    return out;
+  };
+  const rise = [70, 46, 26, 12, 4].map((drop) => frame(drop, { mood: 'busy', x: 0, y: 0.6, shut: 0 }, -1, 0));
+  const LOOP = 16;
+  const loop = Array.from({ length: LOOP }, (_, k) =>
+    frame(0, { mood: 'busy', x: [-1, -1, -1, 0, 0, 1, 1, 1][k >> 1], y: 0.6, shut: k === 15 ? 1 : 0 }, k % 8 < 4 ? k % 8 : -1, k / LOOP),
+  );
+  const colors = [...INK].slice(0, 7).flatMap((c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255]);
+  return { w, h, rise, loop, data: Buffer.concat([Buffer.from([w, h, rise.length, LOOP, ...colors]), ...rise, ...loop]) };
+}
+const card = placard();
+save('../cargando.bin', zlib.deflateSync(card.data, { level: 9 }));
 
 /** Él contra la pared, en un lienzo de w x h. `top` es dónde cae la punta de la capucha. */
 function mural(w, h, top, chalk) {
@@ -154,4 +218,11 @@ function bmp(px, n, w, h, k) {
 }
 save('instalador-lado.bmp', bmp(mural(82, 157, 157 - THIEF.ledge, [[10, 40], [34, 38], [58, 41]]), 82, 164, 314, 2));
 save('instalador-cabecera.bmp', bmp(mural(75, 29, -24, []), 75, 150, 57, 2));
-if (process.argv[2]) for (const l of layers) fs.writeFileSync(`${process.argv[2]}/i${l.size}.png`, l.data);
+if (process.argv[2]) {
+  for (const l of layers) fs.writeFileSync(`${process.argv[2]}/i${l.size}.png`, l.data);
+  card.rise.concat(card.loop).forEach((f, i) => {
+    const px = new Uint32Array(card.h * card.h);
+    f.forEach((t, k) => (px[Math.floor(k / card.w) * card.h + (k % card.w)] = t === 7 ? 0 : INK[t]));
+    fs.writeFileSync(`${process.argv[2]}/c${i}.png`, png({ n: card.h, px }, card.h * 2));
+  });
+}

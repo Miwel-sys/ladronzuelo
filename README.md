@@ -46,10 +46,11 @@ cd src-tauri && cargo test
 | `src-tauri/src/art.rs` | Miniaturas guardadas y su color dominante |
 | `src-tauri/src/engines.rs` | Descarga y actualización de yt-dlp, ffmpeg y Deno |
 | `src-tauri/src/cookies.rs` | Sesión del navegador y mensajes de error |
+| `src-tauri/src/splash.rs` | Cartel de carga e icono de la ventana |
 | `src-tauri/src/store.rs` | Ajustes, historial y cola en disco |
 
 Los datos se guardan en `%APPDATA%\com.miwel.ladronzuelo`. La primera vez copia los ajustes y el historial de la versión 1, si los encuentra.
 
-Los iconos se pintan con el mismo dibujo que sale en la ventana: `npm run icono` los rehace (hace falta Node 22.18 o posterior).
+Los iconos, el cartel de carga y las imágenes del instalador se pintan con el mismo dibujo que sale en la ventana: `npm run icono` los rehace (hace falta Node 22.18 o posterior).
 
 La letra de los títulos es propia: se dibuja en `tools/letra.mjs` y `npm run letra` la rehace. La de botones y números es [Jersey 10](https://fonts.google.com/specimen/Jersey+10), con licencia OFL. Las películas de la captura son de [Blender Studio](https://studio.blender.org) (CC BY).

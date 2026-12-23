@@ -116,7 +116,7 @@ export async function renderSettings() {
       ),
     ),
   );
-  if (again) $('settings').querySelector<HTMLInputElement>(again)?.focus();
+  if (again) $('settings').querySelector<HTMLInputElement>(again)?.focus({ preventScroll: true });
 }
 
 /** La carpeta de destino, siempre a la vista al pie. */

@@ -3,6 +3,7 @@ mod cookies;
 mod engines;
 mod info;
 mod queue;
+mod splash;
 mod store;
 
 use std::{
@@ -279,9 +280,14 @@ fn ready(w: WebviewWindow, store: State<Store>) {
         let _ = w.maximize();
     }
     let _ = w.show();
+    let _ = w.set_focus();
+    splash::close();
 }
 
 pub fn run() {
+    let context = tauri::generate_context!();
+    // Lo primero de todo: abrir la ventana tarda un segundo, y más con el PC recién encendido.
+    splash::open(&context.config().identifier);
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(w) = app.get_webview_window("main") {
@@ -312,12 +318,12 @@ pub fn run() {
             let window = app.get_webview_window("main");
             if let Some(w) = &window {
                 fit(w, last);
-                // En la barra de tareas se ve mejor el dibujo simple que el grande encogido.
-                let _ = w.set_icon(tauri::include_image!("icons/ventana.png"));
+                splash::dress(w);
             }
             thread::spawn(move || {
-                thread::sleep(Duration::from_secs(4));
-                window.map(|w| w.show())
+                thread::sleep(Duration::from_secs(10));
+                window.map(|w| w.show());
+                splash::close();
             });
             thread::spawn(move || {
                 // Lo leído en sesiones anteriores ya ha caducado.
@@ -338,7 +344,7 @@ pub fn run() {
             settings_get, settings_set, output_folder, pick_folder, history_get, history_remove, history_clear,
             reveal, play, open_folder, browsers, clipboard_link, engines_get, engines_update
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("no se pudo iniciar Ladronzuelo")
         .run(|app, event| {
             if let RunEvent::Exit = event {
