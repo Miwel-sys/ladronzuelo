@@ -3,6 +3,7 @@ mod cookies;
 mod engines;
 mod info;
 mod lang;
+mod leash;
 mod queue;
 mod splash;
 mod store;
