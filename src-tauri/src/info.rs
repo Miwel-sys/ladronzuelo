@@ -239,7 +239,7 @@ fn run_json(exe: &Path, args: &[String], limit: Duration) -> Result<Vec<u8>, Str
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| say!("No se pudo abrir yt-dlp: {e}", "Could not open yt-dlp: {e}"))?;
-    leash::tie(&child);
+    let _leash = leash::tie(&child);
     let pid = child.id();
     *READING.lock().unwrap() = Some(pid);
     let mut stdout = child.stdout.take().unwrap();

@@ -18,6 +18,29 @@ use crate::{hidden, http, lang::say};
 
 const MIN_NODE: u32 = 22;
 
+/// Cómo se llama cada cosa en cada sistema.
+#[cfg(windows)]
+mod names {
+    pub const NODE: &str = "node.exe";
+    pub const DENO: &str = "deno.exe";
+    pub const DENO_ZIP: &str = "deno-x86_64-pc-windows-msvc.zip";
+    pub const YTDLP: &str = "yt-dlp.exe";
+    pub const YTDLP_ZIP: &str = "yt-dlp_win.zip";
+    pub const FFMPEG: &str = "ffmpeg.exe";
+    pub const FFMPEG_FROM: (&str, &str) = ("eugeneware/ffmpeg-static", "ffmpeg-win32-x64.gz");
+}
+#[cfg(target_os = "linux")]
+mod names {
+    pub const NODE: &str = "node";
+    pub const DENO: &str = "deno";
+    pub const DENO_ZIP: &str = "deno-x86_64-unknown-linux-gnu.zip";
+    pub const YTDLP: &str = "yt-dlp_linux";
+    pub const YTDLP_ZIP: &str = "yt-dlp_linux.zip";
+    pub const FFMPEG: &str = "ffmpeg";
+    /// El de ffmpeg-static se cae en Linux al buscar la dirección de un sitio, y eso es lo que hace al recortar.
+    pub const FFMPEG_FROM: (&str, &str) = ("yt-dlp/FFmpeg-Builds", "ffmpeg-master-latest-linux64-gpl.tar.xz");
+}
+
 #[derive(Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineState {
@@ -77,10 +100,23 @@ fn unzip(archive: &Path, dest: &Path) -> Result<(), String> {
         .map_err(|e| say!("No se pudo descomprimir: {e}", "Could not unzip it: {e}"))
 }
 
+/// Saca el programa de ffmpeg de como venga empaquetado.
+#[cfg(windows)]
+fn unpack_ffmpeg(archive: &Path, mut out: fs::File) -> io::Result<()> {
+    io::copy(&mut flate2::read::GzDecoder::new(fs::File::open(archive)?), &mut out).map(|_| ())
+}
+#[cfg(target_os = "linux")]
+fn unpack_ffmpeg(archive: &Path, out: fs::File) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    out.set_permissions(fs::Permissions::from_mode(0o755))?;
+    let done = hidden(Command::new("tar")).arg("-xJOf").arg(archive).args(["--wildcards", "*/bin/ffmpeg"]).stdout(out).output()?;
+    if done.status.success() { Ok(()) } else { Err(io::Error::other(String::from_utf8_lossy(&done.stderr).trim().to_string())) }
+}
+
 fn node_on_path() -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     let exe = std::env::split_paths(&path)
-        .map(|p| p.join("node.exe"))
+        .map(|p| p.join(names::NODE))
         .find(|p| p.is_file())?;
     let out = hidden(Command::new(&exe)).arg("--version").output().ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
@@ -99,7 +135,7 @@ impl Engines {
     fn version(&self) -> Option<String> {
         let v = fs::read_to_string(self.dir.join("yt-dlp.version")).ok()?;
         let v = v.trim().to_string();
-        self.ytdlp_dir(&v).join("yt-dlp.exe").is_file().then_some(v)
+        self.ytdlp_dir(&v).join(names::YTDLP).is_file().then_some(v)
     }
 
     fn ytdlp_dir(&self, version: &str) -> PathBuf {
@@ -107,18 +143,18 @@ impl Engines {
     }
 
     pub fn ytdlp(&self) -> Option<PathBuf> {
-        self.version().map(|v| self.ytdlp_dir(&v).join("yt-dlp.exe"))
+        self.version().map(|v| self.ytdlp_dir(&v).join(names::YTDLP))
     }
 
     pub fn ffmpeg(&self) -> PathBuf {
-        self.dir.join("ffmpeg.exe")
+        self.dir.join(names::FFMPEG)
     }
 
     fn js(&self) -> Option<(&'static str, PathBuf)> {
         if let Some(node) = self.node.get_or_init(node_on_path) {
             return Some(("node", node.clone()));
         }
-        let deno = self.dir.join("deno.exe");
+        let deno = self.dir.join(names::DENO);
         deno.is_file().then_some(("deno", deno))
     }
 
@@ -188,25 +224,23 @@ impl Engines {
 
     fn install(&self, check_updates: bool) -> Result<(), String> {
         if !self.ffmpeg().is_file() {
-            let a = latest("eugeneware/ffmpeg-static", "ffmpeg-win32-x64.gz")?;
-            let gz = self.download("ffmpeg", &a)?;
+            let (repo, name) = names::FFMPEG_FROM;
+            let packed = self.download("ffmpeg", &latest(repo, name)?)?;
             let part = self.dir.join("ffmpeg.part");
-            let mut input = flate2::read::GzDecoder::new(fs::File::open(&gz).map_err(|e| e.to_string())?);
-            let mut out = fs::File::create(&part).map_err(|e| e.to_string())?;
-            io::copy(&mut input, &mut out).map_err(|e| e.to_string())?;
-            drop(out);
+            let out = fs::File::create(&part).map_err(|e| e.to_string())?;
+            unpack_ffmpeg(&packed, out).map_err(|e| say!("No se pudo descomprimir: {e}", "Could not unzip it: {e}"))?;
             fs::rename(&part, self.ffmpeg()).map_err(|e| e.to_string())?;
-            let _ = fs::remove_file(gz);
+            let _ = fs::remove_file(packed);
         }
         if self.js().is_none() {
-            let a = latest("denoland/deno", "deno-x86_64-pc-windows-msvc.zip")?;
+            let a = latest("denoland/deno", names::DENO_ZIP)?;
             let zip = self.download("Deno", &a)?;
             unzip(&zip, &self.dir)?;
             let _ = fs::remove_file(zip);
         }
         let current = self.version();
         if current.is_none() || check_updates {
-            let a = latest("yt-dlp/yt-dlp", "yt-dlp_win.zip")?;
+            let a = latest("yt-dlp/yt-dlp", names::YTDLP_ZIP)?;
             if a.tag.is_empty() || !a.tag.chars().all(|c| c.is_ascii_digit() || c == '.') {
                 return Err(say!("yt-dlp ha publicado una versión con un nombre inesperado", "yt-dlp has published a version with an unexpected name"));
             }
@@ -216,7 +250,7 @@ impl Engines {
                 let _ = fs::remove_dir_all(&dest);
                 unzip(&zip, &dest)?;
                 let _ = fs::remove_file(zip);
-                let ok = hidden(Command::new(dest.join("yt-dlp.exe")))
+                let ok = hidden(Command::new(dest.join(names::YTDLP)))
                     .arg("--version")
                     .stdout(Stdio::null())
                     .status()

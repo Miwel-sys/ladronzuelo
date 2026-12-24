@@ -7,14 +7,28 @@ use crate::{
     store::Settings,
 };
 
-/// (id, nombre, variable de entorno, carpeta de datos)
-const BROWSERS: &[(&str, &str, &str, &str)] = &[
-    ("firefox", "Firefox", "APPDATA", r"Mozilla\Firefox\Profiles"),
-    ("chrome", "Chrome", "LOCALAPPDATA", r"Google\Chrome\User Data"),
-    ("edge", "Edge", "LOCALAPPDATA", r"Microsoft\Edge\User Data"),
-    ("brave", "Brave", "LOCALAPPDATA", r"BraveSoftware\Brave-Browser\User Data"),
-    ("vivaldi", "Vivaldi", "LOCALAPPDATA", r"Vivaldi\User Data"),
-    ("opera", "Opera", "APPDATA", r"Opera Software\Opera Stable"),
+/// (id, nombre, variable de entorno, carpetas de datos posibles)
+type Place = (&'static str, &'static str, &'static str, &'static [&'static str]);
+
+#[cfg(windows)]
+const BROWSERS: &[Place] = &[
+    ("firefox", "Firefox", "APPDATA", &[r"Mozilla\Firefox\Profiles"]),
+    ("chrome", "Chrome", "LOCALAPPDATA", &[r"Google\Chrome\User Data"]),
+    ("edge", "Edge", "LOCALAPPDATA", &[r"Microsoft\Edge\User Data"]),
+    ("brave", "Brave", "LOCALAPPDATA", &[r"BraveSoftware\Brave-Browser\User Data"]),
+    ("vivaldi", "Vivaldi", "LOCALAPPDATA", &[r"Vivaldi\User Data"]),
+    ("opera", "Opera", "APPDATA", &[r"Opera Software\Opera Stable"]),
+];
+/// Las mismas carpetas en las que mira yt-dlp.
+#[cfg(target_os = "linux")]
+const BROWSERS: &[Place] = &[
+    ("firefox", "Firefox", "HOME", &[".mozilla/firefox", ".config/mozilla/firefox", "snap/firefox/common/.mozilla/firefox", ".var/app/org.mozilla.firefox/.mozilla/firefox"]),
+    ("chrome", "Chrome", "HOME", &[".config/google-chrome"]),
+    ("chromium", "Chromium", "HOME", &[".config/chromium"]),
+    ("edge", "Edge", "HOME", &[".config/microsoft-edge"]),
+    ("brave", "Brave", "HOME", &[".config/BraveSoftware/Brave-Browser"]),
+    ("vivaldi", "Vivaldi", "HOME", &[".config/vivaldi"]),
+    ("opera", "Opera", "HOME", &[".config/opera"]),
 ];
 
 const NEED_LOGIN: &[&str] = &["instagram.com", "facebook.com", "fb.watch"];
@@ -28,8 +42,8 @@ pub struct Browser {
 pub fn installed() -> Vec<Browser> {
     BROWSERS
         .iter()
-        .filter(|(_, _, var, dir)| {
-            env::var_os(var).is_some_and(|base| fs::metadata(PathBuf::from(base).join(dir)).is_ok())
+        .filter(|(_, _, var, dirs)| {
+            env::var_os(var).map(PathBuf::from).is_some_and(|base| dirs.iter().any(|dir| fs::metadata(base.join(dir)).is_ok()))
         })
         .map(|&(id, label, _, _)| Browser { id, label })
         .collect()

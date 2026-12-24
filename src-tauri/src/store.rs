@@ -54,7 +54,7 @@ impl Default for Settings {
             speed_limit: 0,
             skip_downloaded: true,
             subtitles: "off".into(),
-            subtitle_langs: if lang::windows_in_english() { "en" } else { "es,en" }.into(),
+            subtitle_langs: if lang::system_in_english() { "en" } else { "es,en" }.into(),
             cookies_browser: "off".into(),
             cookies_scope: "auth".into(),
             theme: "system".into(),
@@ -109,9 +109,19 @@ fn write<T: Serialize>(path: &Path, data: &T) {
     }
 }
 
+/// Donde Tauri guarda los datos de cada aplicación.
+fn data_dir() -> Option<PathBuf> {
+    let dir = |name| std::env::var_os(name).filter(|d| !d.is_empty()).map(PathBuf::from);
+    if cfg!(windows) {
+        dir("APPDATA")
+    } else {
+        dir("XDG_DATA_HOME").or_else(|| Some(dir("HOME")?.join(".local/share")))
+    }
+}
+
 /// El idioma elegido, sin esperar a que Tauri esté en marcha: el cartel de carga ya lo necesita.
 pub fn language(identifier: &str) -> String {
-    let dir = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_default().join(identifier);
+    let dir = data_dir().unwrap_or_default().join(identifier);
     read::<Settings>(&dir.join("settings.json")).unwrap_or_default().language
 }
 

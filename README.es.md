@@ -4,9 +4,11 @@
 
 [English](README.md) · **Español**
 
-Descargador de vídeo y audio para Windows. Pegas un enlace de YouTube, X, TikTok, Twitch, Instagram, SoundCloud o casi cualquier otro sitio y lo guarda en MP4 o MP3.
+Descargador de vídeo y audio para Windows y Linux. Pegas un enlace de YouTube, X, TikTok, Twitch, Instagram, SoundCloud o casi cualquier otro sitio y lo guarda en MP4 o MP3.
 
 **[Descargar para Windows](https://github.com/Miwel-sys/ladronzuelo/releases/latest/download/Ladronzuelo-setup.exe)**
+
+**Para Linux** (64 bits): [Ubuntu, Debian y Mint (.deb)](https://github.com/Miwel-sys/ladronzuelo/releases/latest/download/Ladronzuelo.deb) · [Fedora (.rpm)](https://github.com/Miwel-sys/ladronzuelo/releases/latest/download/Ladronzuelo.rpm) · [las demás (AppImage)](https://github.com/Miwel-sys/ladronzuelo/releases/latest/download/Ladronzuelo.AppImage)
 
 ![Ladronzuelo con una descarga en marcha](docs/captura.png)
 
@@ -21,13 +23,20 @@ Por debajo usa [yt-dlp](https://github.com/yt-dlp/yt-dlp) y [ffmpeg](https://ffm
 - Sesión del navegador para sitios que piden cuenta.
 - `Ctrl+Mayús+D` descarga el enlace copiado sin abrir la ventana.
 - Cada descarga se tiñe con el color de su miniatura.
-- En español o en inglés: sigue al idioma de Windows y se cambia en Ajustes.
+- En español o en inglés: sigue al idioma del ordenador y se cambia en Ajustes.
 
 La primera vez que se abre descarga yt-dlp y ffmpeg de sus publicaciones de GitHub y comprueba su SHA-256. Si no encuentra Node 22 o posterior, también descarga Deno, porque YouTube necesita un motor de JavaScript.
 
+## En Linux
+
+- **`.deb` y `.rpm`:** ábrelo con doble clic o instálalo con `sudo apt install ./Ladronzuelo.deb` o `sudo dnf install ./Ladronzuelo.rpm`.
+- **AppImage:** dale permiso con `chmod +x Ladronzuelo.AppImage` y ábrela.
+- **El atajo `Ctrl+Mayús+D`** solo funciona en sesiones X11. Wayland no deja que una aplicación escuche el teclado en segundo plano, así que ahí no aparece.
+- **Si la ventana sale en blanco**, casi siempre con tarjetas NVIDIA, ábrela con `WEBKIT_DISABLE_DMABUF_RENDERER=1 ladronzuelo`.
+
 ## Desarrollo
 
-Hace falta Rust, Node y las herramientas de compilación de C++ de Visual Studio.
+Hace falta Rust y Node. En Windows, además, las herramientas de compilación de C++ de Visual Studio; en Ubuntu o Debian, `libwebkit2gtk-4.1-dev`, `librsvg2-dev` y `patchelf`.
 
 ```sh
 npm install
@@ -52,9 +61,10 @@ cd src-tauri && cargo test
 | `src-tauri/src/cookies.rs` | Sesión del navegador y mensajes de error |
 | `src-tauri/src/leash.rs` | Lo que se lanza por debajo se cierra con la aplicación |
 | `src-tauri/src/splash.rs` | Cartel de carga e icono de la ventana |
+| `src-tauri/src/linux/` | Lo que en Linux se hace de otra manera |
 | `src-tauri/src/store.rs` | Ajustes, historial y cola en disco |
 
-Los datos se guardan en `%APPDATA%\com.miwel.ladronzuelo`. La primera vez copia los ajustes y el historial de la versión 1, si los encuentra.
+Los datos se guardan en `%APPDATA%\com.miwel.ladronzuelo` o, en Linux, en `~/.local/share/com.miwel.ladronzuelo`. La primera vez copia los ajustes y el historial de la versión 1, si los encuentra.
 
 Los iconos, el cartel de carga y las imágenes del instalador se pintan con el mismo dibujo que sale en la ventana: `npm run icono` los rehace (hace falta Node 22.18 o posterior).
 
