@@ -50,6 +50,7 @@ cd src-tauri && cargo test
 | `src-tauri/src/art.rs` | Miniaturas guardadas y su color dominante |
 | `src-tauri/src/engines.rs` | Descarga y actualización de yt-dlp, ffmpeg y Deno |
 | `src-tauri/src/cookies.rs` | Sesión del navegador y mensajes de error |
+| `src-tauri/src/leash.rs` | Lo que se lanza por debajo se cierra con la aplicación |
 | `src-tauri/src/splash.rs` | Cartel de carga e icono de la ventana |
 | `src-tauri/src/store.rs` | Ajustes, historial y cola en disco |
 

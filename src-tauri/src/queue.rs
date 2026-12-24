@@ -21,6 +21,7 @@ use crate::{
     info::{clean_error, valid},
     kill_tree,
     lang::say,
+    leash,
     store::{HistoryEntry, Settings, Store},
 };
 
@@ -332,14 +333,10 @@ impl Queue {
         self.changed();
     }
 
-    /// Al cerrar: guarda y no deja procesos sueltos.
+    /// Al cerrar: guarda por dónde iba. Lo que esté bajando muere con la aplicación.
     pub fn shutdown(&self) {
-        let running: Vec<String> = self.pids.lock().unwrap().keys().cloned().collect();
         for j in self.jobs.lock().unwrap().iter_mut() {
             j.run = 0;
-        }
-        for id in running {
-            self.kill(&id);
         }
         self.app.state::<Store>().save_queue(&self.list());
     }
@@ -486,6 +483,7 @@ impl Queue {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| say!("No se pudo abrir yt-dlp: {e}", "Could not open yt-dlp: {e}"))?;
+        leash::tie(&child);
         // Se apunta con la cola bloqueada: si acaban de pausarlo, muere aquí.
         let alive = self.with(&job.id, job.run, |_| {
             self.pids.lock().unwrap().insert(job.id.clone(), child.id());
