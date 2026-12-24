@@ -50,6 +50,7 @@ cd src-tauri && cargo test
 | `src-tauri/src/art.rs` | Saved thumbnails and their dominant colour |
 | `src-tauri/src/engines.rs` | Downloading and updating yt-dlp, ffmpeg and Deno |
 | `src-tauri/src/cookies.rs` | Browser session and error messages |
+| `src-tauri/src/leash.rs` | Whatever is launched underneath closes with the app |
 | `src-tauri/src/splash.rs` | Loading screen and window icon |
 | `src-tauri/src/store.rs` | Settings, history and queue on disk |
 

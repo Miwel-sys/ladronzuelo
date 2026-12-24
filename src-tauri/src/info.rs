@@ -12,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{cookies, engines::Engines, hidden, http, kill_tree, lang::say, short_hash, store::Settings};
+use crate::{cookies, engines::Engines, hidden, http, kill_tree, lang::say, leash, short_hash, store::Settings};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -239,6 +239,7 @@ fn run_json(exe: &Path, args: &[String], limit: Duration) -> Result<Vec<u8>, Str
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| say!("No se pudo abrir yt-dlp: {e}", "Could not open yt-dlp: {e}"))?;
+    leash::tie(&child);
     let pid = child.id();
     *READING.lock().unwrap() = Some(pid);
     let mut stdout = child.stdout.take().unwrap();
