@@ -1,6 +1,6 @@
-<img src="src-tauri/icons/128x128.png" alt="" width="128" align="right">
-
 # Ladronzuelo
+
+<img src="src-tauri/icons/128x128.png" alt="" width="128" align="right">
 
 **English** · [Español](README.es.md)
 
