@@ -143,8 +143,9 @@ export const api = {
   clearDone: () => invoke<void>('queue_clear_done'),
   settings: () => invoke<Settings>('settings_get'),
   saveSettings: (settings: Settings) => invoke<Settings>('settings_set', { settings }),
-  /** El que toca de verdad: «system» ya resuelto con el de Windows. */
+  /** El que toca de verdad: «system» ya resuelto con el del ordenador. */
   language: () => invoke<Lang>('language'),
+  hotkeyWorks: () => invoke<boolean>('hotkey_works'),
   outputFolder: () => invoke<string>('output_folder'),
   pickFolder: () => invoke<string | null>('pick_folder'),
   history: () => invoke<HistoryEntry[]>('history_get'),

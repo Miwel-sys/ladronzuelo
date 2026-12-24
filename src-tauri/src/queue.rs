@@ -483,7 +483,7 @@ impl Queue {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| say!("No se pudo abrir yt-dlp: {e}", "Could not open yt-dlp: {e}"))?;
-        leash::tie(&child);
+        let _leash = leash::tie(&child);
         // Se apunta con la cola bloqueada: si acaban de pausarlo, muere aquí.
         let alive = self.with(&job.id, job.run, |_| {
             self.pids.lock().unwrap().insert(job.id.clone(), child.id());
@@ -559,11 +559,11 @@ mod tests {
     fn nombres_distintos_para_versiones_distintas() {
         let s = Settings::default();
         let mut j = job();
-        let entero = template(&j, &s, Path::new(r"C:\50% off"));
-        assert!(entero.to_string_lossy().starts_with(r"C:\50%% off\"));
+        let entero = template(&j, &s, Path::new("50% off"));
+        assert!(entero.starts_with("50%% off"));
         j.video_quality = "720".into();
         j.trim_start = Some(65);
-        let otro = template(&j, &s, Path::new(r"C:\50% off"));
+        let otro = template(&j, &s, Path::new("50% off"));
         assert!(otro.to_string_lossy().ends_with("(720p) [00.01.05 a final].%(ext)s"));
         crate::lang::set("en");
         assert!(template(&j, &s, Path::new("C:")).to_string_lossy().ends_with("(720p) [00.01.05 to end].%(ext)s"));

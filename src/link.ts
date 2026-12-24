@@ -2,7 +2,7 @@ import { api, type Board, type Entry, type NewJob, type Peek, type Playlist, typ
 import { BRAND, art } from './art';
 import { t } from './i18n';
 import { cardArrives, showQueue, slide } from './queue';
-import { save, settings } from './settings';
+import { hotkeyWorks, save, settings } from './settings';
 import { dye, mood, mountScene, police, say, stage } from './scene';
 import { createTrim, showFrame, type Trim } from './trim';
 import { $, act, clock, h, icon, isLink, morph, size, toast } from './util';
@@ -264,7 +264,7 @@ export async function read(next: string, asList = false) {
 function hint() {
   $('hint').replaceChildren(
     h('p', {}, t.anySite),
-    ...(settings.hotkey ? [h('p', {}, h('kbd', {}, 'Ctrl'), ' ', h('kbd', {}, t.shift), ' ', h('kbd', {}, 'D'), t.hotkeyHint)] : []),
+    ...(settings.hotkey && hotkeyWorks ? [h('p', {}, h('kbd', {}, 'Ctrl'), ' ', h('kbd', {}, t.shift), ' ', h('kbd', {}, 'D'), t.hotkeyHint)] : []),
   );
 }
 

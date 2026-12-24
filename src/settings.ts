@@ -5,10 +5,13 @@ import { $, act, h, toast } from './util';
 type Key = keyof Settings;
 
 export let settings: Settings;
+/** En Wayland no hay atajo que valga con la ventana por detrás: ni se ofrece ni se anuncia. */
+export let hotkeyWorks = true;
 
 export async function loadSettings() {
-  const [saved, lang] = await Promise.all([api.settings(), api.language()]);
+  const [saved, lang, works] = await Promise.all([api.settings(), api.language(), api.hotkeyWorks()]);
   settings = saved;
+  hotkeyWorks = works;
   applyTheme();
   speak(lang);
 }
@@ -109,10 +112,10 @@ export async function renderSettings() {
     group(
       t.app,
       // Cada idioma, en el suyo: quien no entienda este tiene que poder salir de él.
-      pick('language', t.language, [['system', t.likeWindows], ['es', 'Español'], ['en', 'English']]),
-      pick('theme', t.look, [['system', t.likeWindows], ['light', t.light], ['dark', t.dark]]),
+      pick('language', t.language, [['system', t.likeSystem], ['es', 'Español'], ['en', 'English']]),
+      pick('theme', t.look, [['system', t.likeSystem], ['light', t.light], ['dark', t.dark]]),
       toggle('clipboardWatch', t.watchClipboard),
-      toggle('hotkey', t.hotkey, t.hotkeyNote),
+      hotkeyWorks && toggle('hotkey', t.hotkey, t.hotkeyNote),
       toggle('notifications', t.notify),
       toggle('autoUpdate', t.autoUpdate, t.autoUpdateNote),
       row(

@@ -3,14 +3,15 @@ mod cookies;
 mod engines;
 mod info;
 mod lang;
+#[cfg_attr(target_os = "linux", path = "linux/leash.rs")]
 mod leash;
 mod queue;
+#[cfg_attr(target_os = "linux", path = "linux/splash.rs")]
 mod splash;
 mod store;
 
 use std::{
     fs,
-    os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{Arc, OnceLock},
@@ -32,21 +33,49 @@ use sha2::{Digest, Sha256};
 use store::{HistoryEntry, Settings, Store, WindowShape};
 
 const HOTKEY: &str = "Ctrl+Shift+D";
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Que no asome una consola negra con cada proceso.
+#[cfg(windows)]
 pub(crate) fn hidden(mut c: Command) -> Command {
-    c.creation_flags(CREATE_NO_WINDOW);
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    std::os::windows::process::CommandExt::creation_flags(&mut c, CREATE_NO_WINDOW);
     c
+}
+
+/// Cada proceso, en un grupo propio: así se cierra junto con todo lo que lance.
+#[cfg(target_os = "linux")]
+pub(crate) fn hidden(mut c: Command) -> Command {
+    std::os::unix::process::CommandExt::process_group(&mut c, 0);
+    // La AppImage pone por delante sus bibliotecas y sus programas, y no son para los de fuera.
+    if let Some(ours) = std::env::var("APPDIR").ok().filter(|d| !d.is_empty()) {
+        for (name, value) in std::env::vars_os() {
+            match value.to_str().map(|v| (v, without(&ours, v))) {
+                Some((all, rest)) if rest == all => continue,
+                Some((_, rest)) if !rest.is_empty() => c.env(name, rest),
+                Some(_) => c.env_remove(name),
+                None => continue,
+            };
+        }
+    }
+    c
+}
+
+/// Una lista de carpetas, sin las que están dentro de `ours`.
+#[cfg(target_os = "linux")]
+fn without(ours: &str, list: &str) -> String {
+    if !list.contains(ours) {
+        return list.to_string();
+    }
+    list.split(':').filter(|p| !p.is_empty() && !p.starts_with(ours)).collect::<Vec<_>>().join(":")
 }
 
 /// Mata también a los hijos: yt-dlp lanza ffmpeg por su cuenta.
 pub(crate) fn kill_tree(pid: u32) {
-    let _ = hidden(Command::new("taskkill"))
-        .args(["/pid", &pid.to_string(), "/t", "/f"])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
+    #[cfg(windows)]
+    let (exe, args) = ("taskkill", ["/pid", &pid.to_string(), "/t", "/f"]);
+    #[cfg(target_os = "linux")]
+    let (exe, args) = ("sh", ["-c", &format!("kill -s KILL -- -{pid}")]);
+    let _ = hidden(Command::new(exe)).args(args).stdout(Stdio::null()).stderr(Stdio::null()).status();
 }
 
 /// Un solo agente: reutiliza las conexiones ya abiertas.
@@ -69,7 +98,8 @@ pub(crate) fn short_hash(text: &str) -> String {
 pub(crate) fn output_dir(app: &AppHandle, s: &Settings) -> PathBuf {
     match &s.output_dir {
         Some(d) if !d.is_empty() => PathBuf::from(d),
-        _ => app.path().download_dir().unwrap_or_default(),
+        // En Linux puede no haber carpeta de descargas: entonces, la del usuario.
+        _ => app.path().download_dir().or_else(|_| app.path().home_dir()).unwrap_or_default(),
     }
 }
 
@@ -149,6 +179,11 @@ fn settings_set(app: AppHandle, q: Q, settings: Settings) -> Settings {
 fn language() -> &'static str {
     if lang::english() { "en" } else { "es" }
 }
+/// Wayland no deja que una aplicación escuche el teclado cuando no está delante.
+#[tauri::command]
+fn hotkey_works() -> bool {
+    cfg!(windows) || std::env::var_os("WAYLAND_DISPLAY").is_none()
+}
 #[tauri::command(async)]
 fn output_folder(app: AppHandle) -> String {
     output_dir(&app, &app.state::<Store>().settings()).to_string_lossy().to_string()
@@ -177,12 +212,37 @@ fn gone() -> String {
     say!("El archivo ya no está ahí: se ha movido o borrado.", "The file is no longer there: it has been moved or deleted.")
 }
 
+/// Abre un archivo o una carpeta con el programa que tenga puesto cada uno.
+#[cfg(windows)]
+fn open_outside(app: &AppHandle, path: &Path) -> Result<(), String> {
+    app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+}
+#[cfg(target_os = "linux")]
+fn open_outside(_: &AppHandle, path: &Path) -> Result<(), String> {
+    let folder = if path.is_dir() { path } else { path.parent().unwrap_or(path) };
+    let mut child = hidden(Command::new("xdg-open"))
+        .arg(path)
+        .current_dir(folder)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| say!("No se pudo abrir: {e}", "Could not open it: {e}"))?;
+    // Puede durar lo mismo que el programa que abre.
+    thread::spawn(move || child.wait());
+    Ok(())
+}
+
 #[tauri::command(async)]
 fn reveal(app: AppHandle, path: String) -> Result<(), String> {
     if !Path::new(&path).is_file() {
         return Err(gone());
     }
-    app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())
+    let shown = app.opener().reveal_item_in_dir(&path).map_err(|e| e.to_string());
+    // En Linux no todos los gestores de archivos saben señalar uno: entonces, la carpeta y ya.
+    #[cfg(target_os = "linux")]
+    let shown = shown.or_else(|_| open_outside(&app, Path::new(&path).parent().unwrap_or(Path::new("/"))));
+    shown
 }
 #[tauri::command(async)]
 fn play(app: AppHandle, path: String) -> Result<(), String> {
@@ -195,11 +255,11 @@ fn play(app: AppHandle, path: String) -> Result<(), String> {
     if !p.is_file() {
         return Err(gone());
     }
-    app.opener().open_path(path, None::<&str>).map_err(|e| e.to_string())
+    open_outside(&app, p)
 }
 #[tauri::command(async)]
 fn open_folder(app: AppHandle) -> Result<(), String> {
-    app.opener().open_path(output_folder(app.clone()), None::<&str>).map_err(|e| e.to_string())
+    open_outside(&app, Path::new(&output_folder(app.clone())))
 }
 
 #[tauri::command(async)]
@@ -269,12 +329,23 @@ fn register_hotkey(app: &AppHandle, on: bool) {
 
 /// Deja la ventana como la última vez, sin pasarse de la pantalla que haya ahora.
 fn fit(w: &WebviewWindow, last: Option<WindowShape>) {
-    let (Ok(Some(screen)), Ok(size), Ok(scale)) = (w.primary_monitor(), w.inner_size(), w.scale_factor()) else { return };
+    // En Wayland no hay pantalla principal: vale la primera.
+    let screen = w.primary_monitor().ok().flatten().or_else(|| w.available_monitors().ok()?.into_iter().next());
+    let (Some(screen), Ok(size), Ok(scale)) = (screen, w.inner_size(), w.scale_factor()) else { return };
     let room = screen.work_area().size;
     let gap = (24.0 * scale) as u32;
     let (width, height) = last.map_or((size.width, size.height), |s| ((s.width * scale) as u32, (s.height * scale) as u32));
-    let _ = w.set_size(PhysicalSize::new(width.min(room.width.saturating_sub(gap)), height.min(room.height.saturating_sub(gap))));
+    let size = PhysicalSize::new(width.min(room.width.saturating_sub(gap)), height.min(room.height.saturating_sub(gap)));
+    let _ = w.set_size(size);
+    #[cfg(windows)]
     let _ = w.center();
+    // En Linux, una ventana que aún no ha salido dice que mide cero, y `center` la pondría fuera de sitio.
+    #[cfg(target_os = "linux")]
+    {
+        let corner = screen.work_area().position;
+        let half = |room: u32, size: u32| (room.saturating_sub(size) / 2) as i32;
+        let _ = w.set_position(tauri::PhysicalPosition::new(corner.x + half(room.width, size.width), corner.y + half(room.height, size.height)));
+    }
 }
 
 fn remember(w: &Window) {
@@ -362,7 +433,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             ready, is_list, read_link, cancel_read, peek_link, art_get, queue_get, queue_add, queue_pause, queue_resume, queue_remove, queue_clear_done,
-            settings_get, settings_set, language, output_folder, pick_folder, history_get, history_remove, history_clear,
+            settings_get, settings_set, language, hotkey_works, output_folder, pick_folder, history_get, history_remove, history_clear,
             reveal, play, open_folder, browsers, clipboard_link, engines_get, engines_update
         ])
         .build(context)
@@ -372,4 +443,19 @@ pub fn run() {
                 app.state::<Arc<Queue>>().shutdown();
             }
         });
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lo_de_la_appimage_no_sale_de_ella() {
+        let ours = "/tmp/.mount_Ladron";
+        assert_eq!(without(ours, "/tmp/.mount_Ladron/usr/bin:/usr/bin:/bin"), "/usr/bin:/bin");
+        assert_eq!(without(ours, "/tmp/.mount_Ladron/usr/lib/:/tmp/.mount_Ladron/lib/:"), "");
+        // Lo que no es suyo se queda tal cual, aunque tenga huecos.
+        assert_eq!(without(ours, "a::b"), "a::b");
+        assert_eq!(without(ours, ""), "");
+    }
 }
