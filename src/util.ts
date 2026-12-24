@@ -1,3 +1,4 @@
+import { lang } from './i18n';
 import { grid, type Icon } from './icons';
 
 type Child = Node | string | null | undefined | false;
@@ -24,8 +25,8 @@ export function icon(name: Icon) {
 export function size(bytes: number | null | undefined): string {
   if (!bytes) return '';
   const mb = bytes / 1e6;
-  if (mb >= 1000) return `${(mb / 1000).toLocaleString('es', { maximumFractionDigits: mb < 1e4 ? 1 : 0 })} GB`;
-  return `${mb.toLocaleString('es', { maximumFractionDigits: mb < 10 ? 1 : 0 })} MB`;
+  if (mb >= 1000) return `${(mb / 1000).toLocaleString(lang, { maximumFractionDigits: mb < 1e4 ? 1 : 0 })} GB`;
+  return `${mb.toLocaleString(lang, { maximumFractionDigits: mb < 10 ? 1 : 0 })} MB`;
 }
 
 export function clock(total: number | null): string {

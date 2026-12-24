@@ -64,7 +64,8 @@ struct Reel {
 
 fn reel() -> Option<Reel> {
     let mut all = vec![];
-    flate2::read::ZlibDecoder::new(&include_bytes!("../cargando.bin")[..]).read_to_end(&mut all).ok()?;
+    let packed: &[u8] = if crate::lang::english() { include_bytes!("../loading.bin") } else { include_bytes!("../cargando.bin") };
+    flate2::read::ZlibDecoder::new(packed).read_to_end(&mut all).ok()?;
     let head = all.get(..HEAD)?;
     let (w, h, rise, spin) = (head[0] as usize, head[1] as usize, head[2] as usize, head[3] as usize);
     // El 7 se queda a cero: transparente.

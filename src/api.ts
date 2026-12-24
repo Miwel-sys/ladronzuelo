@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import type { Lang } from './i18n';
 
 export interface Settings {
   outputDir: string | null;
@@ -18,6 +19,7 @@ export interface Settings {
   cookiesBrowser: string;
   cookiesScope: string;
   theme: string;
+  language: string;
 }
 
 export interface NewJob {
@@ -141,6 +143,8 @@ export const api = {
   clearDone: () => invoke<void>('queue_clear_done'),
   settings: () => invoke<Settings>('settings_get'),
   saveSettings: (settings: Settings) => invoke<Settings>('settings_set', { settings }),
+  /** El que toca de verdad: «system» ya resuelto con el de Windows. */
+  language: () => invoke<Lang>('language'),
   outputFolder: () => invoke<string>('output_folder'),
   pickFolder: () => invoke<string | null>('pick_folder'),
   history: () => invoke<HistoryEntry[]>('history_get'),

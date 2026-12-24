@@ -1,4 +1,5 @@
 import type { Board, Video } from './api';
+import { t as text } from './i18n';
 import { hand } from './sprites';
 import { clock, h, seconds } from './util';
 
@@ -56,17 +57,17 @@ export function createTrim(v: Video, scrub: (t: number | null, chapter: string) 
 
   const before = h('div', { className: 'cut' });
   const after = h('div', { className: 'cut end' });
-  const holds = (['Inicio', 'Final'] as const).map((name, i) => {
+  const holds = [text.clipStart, text.clipEnd].map((name, i) => {
     const el = h('div', { className: `hold ${i ? 'end' : ''}`, tabIndex: 0 }, hand());
     el.setAttribute('role', 'slider');
-    el.setAttribute('aria-label', `${name} del recorte`);
+    el.setAttribute('aria-label', name);
     el.setAttribute('aria-valuemin', '0');
     el.setAttribute('aria-valuemax', String(Math.round(total)));
     return el;
   });
   const strip = h('div', { className: 'strip' }, frames, ...ticks, before, after, ...holds);
 
-  const inputs = ['Desde', 'Hasta'].map((label) => {
+  const inputs = [text.from, text.to].map((label) => {
     const el = h('input', { type: 'text', className: 'time', spellcheck: false });
     el.setAttribute('aria-label', label);
     return el;
@@ -87,7 +88,7 @@ export function createTrim(v: Video, scrub: (t: number | null, chapter: string) 
       holds[i].setAttribute('aria-valuetext', clock(t));
     });
     const whole = from <= 0 && to >= total;
-    said.textContent = whole ? 'Arrastra para recortar' : `Te llevas ${clock(to - from)}`;
+    said.textContent = whole ? text.dragToTrim : text.taking(clock(to - from));
     el.classList.toggle('whole', whole);
     changed();
   }

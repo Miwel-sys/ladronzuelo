@@ -2,10 +2,11 @@ import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { api, type Engines, type HistoryEntry, type Job } from './api';
 import { mountHistory, renderHistory } from './history';
-import { mountLink, offerClipboard, take } from './link';
-import { mountQueue, onShowQueue, renderQueue, updateJob } from './queue';
-import { loadSettings, renderFolder, renderSettings } from './settings';
-import { mountSprites } from './sprites';
+import { t } from './i18n';
+import { mountLink, offerClipboard, rewriteLink, take } from './link';
+import { onShowQueue, renderQueue, rewriteQueue, updateJob } from './queue';
+import { loadSettings, onRewrite, renderFolder, renderSettings } from './settings';
+import { drawSack, mountSprites } from './sprites';
 import { $, act, h, icon, size, toast } from './util';
 
 const win = getCurrentWindow();
@@ -45,14 +46,24 @@ function renderEngines(e: Engines) {
     const bar = h('i');
     bar.style.transform = `scaleX(${e.total ? e.done / e.total : 0})`;
     el.replaceChildren(
-      h('p', {}, `Bajando ${e.step}, ${size(e.done) || '0 MB'} de ${size(e.total)}.${e.ready ? '' : ' Solo pasa la primera vez.'}`),
+      h('p', {}, t.fetching(e.step, size(e.done) || '0 MB', size(e.total)) + (e.ready ? '' : t.firstTime)),
       h('div', { className: 'bar' }, bar),
     );
   } else if (e.error) {
-    el.replaceChildren(h('p', {}, e.error), act('Reintentar', () => api.updateEngines()));
+    el.replaceChildren(h('p', {}, e.error), act(t.retry, () => api.updateEngines()));
   } else {
-    el.replaceChildren(h('p', {}, 'Preparando las herramientas…'));
+    el.replaceChildren(h('p', {}, t.preparing));
   }
+}
+
+/** Lo que no está en la página, sino hecho aquí, hay que volver a hacerlo con el idioma nuevo. */
+async function rewrite() {
+  const [jobs, engines] = await Promise.all([api.queue(), api.engines(), renderFolder()]);
+  rewriteQueue(jobs);
+  renderHistory();
+  renderEngines(engines);
+  rewriteLink();
+  fitTabs();
 }
 
 async function start() {
@@ -60,10 +71,11 @@ async function start() {
   await Promise.all([loadSettings(), document.fonts.load('24px "Ladronzuelo"')]);
   // También salta si la ventana pasa a una pantalla con otra escala.
   new ResizeObserver(fitTabs).observe(document.querySelector('nav')!);
-  mountQueue();
+  drawSack();
   mountHistory(take);
   mountLink();
   onShowQueue(() => show('queue'));
+  onRewrite(rewrite);
   $('open-folder').onclick = () => api.openFolder().catch(toast);
   $('clear-done').onclick = () => api.clearDone().catch(toast);
 
@@ -74,7 +86,7 @@ async function start() {
     listen<Engines>('engines', (e) => renderEngines(e.payload)),
   ]);
   const [jobs, past, engines] = await Promise.all([api.queue(), api.history(), api.engines(), renderFolder(), document.fonts.ready]);
-  renderQueue(jobs);
+  rewriteQueue(jobs);
   renderHistory(past);
   renderEngines(engines);
   $('url').focus();

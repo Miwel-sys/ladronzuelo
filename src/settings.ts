@@ -1,4 +1,5 @@
 import { api, type Settings } from './api';
+import { speak, t } from './i18n';
 import { $, act, h, toast } from './util';
 
 type Key = keyof Settings;
@@ -6,13 +7,22 @@ type Key = keyof Settings;
 export let settings: Settings;
 
 export async function loadSettings() {
-  settings = await api.settings();
+  const [saved, lang] = await Promise.all([api.settings(), api.language()]);
+  settings = saved;
   applyTheme();
+  speak(lang);
 }
+
+/** Lo que hay que volver a escribir al cambiar de idioma. Lo pone main.ts. */
+let rewrite: () => unknown = () => {};
+export const onRewrite = (run: () => unknown) => (rewrite = run);
 
 export async function save(patch: Partial<Settings>) {
   settings = await api.saveSettings({ ...settings, ...patch });
   applyTheme();
+  if (!patch.language) return;
+  speak(await api.language());
+  await rewrite();
 }
 
 function applyTheme() {
@@ -52,17 +62,17 @@ const group = (title: string, ...rows: (HTMLElement | false)[]) => h('div', { cl
 export async function renderSettings() {
   const [folder, browsers, engines] = await Promise.all([api.outputFolder(), api.browsers(), api.engines()]);
 
-  const speeds: [string, string][] = [['0', 'Libre'], ['2000', '2'], ['5000', '5'], ['10000', '10'], ['20000', '20']];
+  const speeds: [string, string][] = [['0', t.noLimit], ['2000', '2'], ['5000', '5'], ['10000', '10'], ['20000', '20']];
   const speed = String(settings.speedLimit);
   if (!speeds.some(([v]) => v === speed)) speeds.push([speed, String(settings.speedLimit / 1000)]);
 
   const langs = h('input', { type: 'text', value: settings.subtitleLangs });
-  langs.setAttribute('aria-label', 'Idiomas de los subtítulos');
-  langs.onchange = () => save({ subtitleLangs: langs.value.replace(/\s/g, '') || 'es,en' }).catch(toast);
+  langs.setAttribute('aria-label', t.subtitleLanguages);
+  langs.onchange = () => save({ subtitleLangs: langs.value.replace(/\s/g, '') || t.usualSubtitles }).catch(toast);
 
-  const browser = h('select', {}, h('option', { value: 'off' }, 'Ninguno'), ...browsers.map((b) => h('option', { value: b.id }, b.label)));
+  const browser = h('select', {}, h('option', { value: 'off' }, t.noBrowser), ...browsers.map((b) => h('option', { value: b.id }, b.label)));
   browser.value = browsers.some((b) => b.id === settings.cookiesBrowser) ? settings.cookiesBrowser : 'off';
-  browser.setAttribute('aria-label', 'Navegador');
+  browser.setAttribute('aria-label', t.browser);
   browser.onchange = () => save({ cookiesBrowser: browser.value }).then(renderSettings).catch(toast);
 
   const focused = document.activeElement instanceof HTMLInputElement ? document.activeElement : null;
@@ -70,10 +80,10 @@ export async function renderSettings() {
 
   $('settings').replaceChildren(
     group(
-      'Descargas',
+      t.downloads,
       row(
-        'Carpeta',
-        act('Cambiar', async () => {
+        t.folder,
+        act(t.change, async () => {
           const dir = await api.pickFolder();
           if (!dir) return;
           await save({ outputDir: dir });
@@ -81,38 +91,40 @@ export async function renderSettings() {
         }),
         folder,
       ),
-      pick('concurrency', 'A la vez', ['1', '2', '3', '4', '5', '6'].map((n) => [n, n])),
-      pick('speedLimit', 'Velocidad máxima', speeds, 'En MB por segundo'),
-      toggle('organizeByPlaylist', 'Una carpeta para cada lista'),
-      toggle('skipDownloaded', 'En las listas, saltar lo que ya tengo'),
+      pick('concurrency', t.atOnce, ['1', '2', '3', '4', '5', '6'].map((n) => [n, n])),
+      pick('speedLimit', t.maxSpeed, speeds, t.maxSpeedNote),
+      toggle('organizeByPlaylist', t.folderPerList),
+      toggle('skipDownloaded', t.skipOwned),
     ),
     group(
-      'Subtítulos',
-      pick('subtitles', 'Guardarlos', [['off', 'No'], ['embed', 'Dentro del vídeo'], ['file', 'En un SRT']]),
-      settings.subtitles !== 'off' && row('Idiomas', langs, 'Por orden y con comas, como es,en'),
+      t.subtitles,
+      pick('subtitles', t.keepThem, [['off', t.no], ['embed', t.insideVideo], ['file', t.asSrt]]),
+      settings.subtitles !== 'off' && row(t.languages, langs, t.languagesNote),
     ),
     group(
-      'Sitios que piden cuenta',
-      row('Usar mi sesión de', browser, 'Para Instagram y parecidos. Firefox es el que menos pegas pone'),
-      settings.cookiesBrowser !== 'off' && pick('cookiesScope', 'Usarla en', [['auth', 'Instagram y Facebook'], ['all', 'Todos los sitios']]),
+      t.accountSites,
+      row(t.useSession, browser, t.useSessionNote),
+      settings.cookiesBrowser !== 'off' && pick('cookiesScope', t.useOn, [['auth', t.onlyMeta], ['all', t.allSites]]),
     ),
     group(
-      'Aplicación',
-      pick('theme', 'Aspecto', [['system', 'Como Windows'], ['light', 'Claro'], ['dark', 'Oscuro']]),
-      toggle('clipboardWatch', 'Coger el enlace copiado al volver a la ventana'),
-      toggle('hotkey', 'Atajo Ctrl+Mayús+D', 'Descarga el enlace copiado aunque la ventana esté minimizada'),
-      toggle('notifications', 'Avisar al terminar'),
-      toggle('autoUpdate', 'Mantener yt-dlp al día', 'YouTube cambia a menudo y las versiones viejas dejan de funcionar'),
+      t.app,
+      // Cada idioma, en el suyo: quien no entienda este tiene que poder salir de él.
+      pick('language', t.language, [['system', t.likeWindows], ['es', 'Español'], ['en', 'English']]),
+      pick('theme', t.look, [['system', t.likeWindows], ['light', t.light], ['dark', t.dark]]),
+      toggle('clipboardWatch', t.watchClipboard),
+      toggle('hotkey', t.hotkey, t.hotkeyNote),
+      toggle('notifications', t.notify),
+      toggle('autoUpdate', t.autoUpdate, t.autoUpdateNote),
       row(
-        `yt-dlp ${engines.version ?? 'sin instalar'}`,
-        act('Buscar versión nueva', async () => {
+        `yt-dlp ${engines.version ?? t.notInstalled}`,
+        act(t.checkUpdates, async () => {
           await api.updateEngines();
           const now = await api.engines();
           if (now.error) throw now.error;
-          toast(now.version === engines.version ? 'Ya tienes la última.' : `Actualizado a la ${now.version}.`);
+          toast(now.version === engines.version ? t.upToDate : t.updated(now.version ?? ''));
           await renderSettings();
         }),
-        'El programa que descarga',
+        t.ytdlpNote,
       ),
     ),
   );
@@ -123,6 +135,6 @@ export async function renderSettings() {
 export async function renderFolder() {
   const path = await api.outputFolder();
   const b = $('open-folder');
-  b.replaceChildren(h('span', {}, 'Se guarda en'), h('b', {}, path.split(/[\\/]/).filter(Boolean).pop() ?? path));
+  b.replaceChildren(h('span', {}, t.savedIn), h('b', {}, path.split(/[\\/]/).filter(Boolean).pop() ?? path));
   b.title = path;
 }

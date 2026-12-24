@@ -114,10 +114,10 @@ layers.forEach(({ size, data }, i) => {
 save('icon.ico', Buffer.concat([dir, ...layers.map((l) => l.data)]));
 
 /**
- * El cartel de carga: él, agarrado a una tabla que pone «Cargando», recortado como una
+ * El cartel de carga: él, agarrado a una tabla que pone `text`, recortado como una
  * pegatina. Va por fotogramas de tonos (7 es transparente) y Rust los pinta tal cual.
  */
-function placard() {
+function placard(text) {
   const EDGE = 3;
   const BOARD = 46;
   const w = THIEF.w + EDGE * 2;
@@ -125,8 +125,9 @@ function placard() {
   const lamp = { x: 26, y: -14, z: 52, k: 1.3 };
   const word = [];
   let long = 0;
-  for (const [ch, pass] of [['C', 0], ['a', 0], ['r', 0], ['g', 0], ['a', 1], ['n', 0], ['d', 0], ['o', 0]]) {
-    const { px, adv } = draw(ch, pass);
+  for (const [i, ch] of [...text].entries()) {
+    // La que ya ha salido, de otra pasada.
+    const { px, adv } = draw(ch, text.slice(0, i).split(ch).length - 1);
     for (const p of px) word.push([+p.split(',')[0] + long, -p.split(',')[1] - 1]);
     long += adv;
   }
@@ -174,8 +175,9 @@ function placard() {
   const colors = [...INK].slice(0, 7).flatMap((c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255]);
   return { w, h, rise, loop, data: Buffer.concat([Buffer.from([w, h, rise.length, LOOP, ...colors]), ...rise, ...loop]) };
 }
-const card = placard();
+const card = placard('Cargando');
 save('../cargando.bin', zlib.deflateSync(card.data, { level: 9 }));
+save('../loading.bin', zlib.deflateSync(placard('Loading').data, { level: 9 }));
 
 /** Él contra la pared, en un lienzo de w x h. `top` es dónde cae la punta de la capucha. */
 function mural(w, h, top, chalk) {

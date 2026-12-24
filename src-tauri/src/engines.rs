@@ -14,7 +14,7 @@ use std::{
 };
 use tauri::{AppHandle, Emitter};
 
-use crate::{hidden, http};
+use crate::{hidden, http, lang::say};
 
 const MIN_NODE: u32 = 22;
 
@@ -50,13 +50,13 @@ fn latest(repo: &str, name: &str) -> Result<Asset, String> {
     let release: serde_json::Value = http()
         .get(&format!("https://api.github.com/repos/{repo}/releases/latest"))
         .call()
-        .map_err(|e| format!("No se pudo consultar {repo}: {e}"))?
+        .map_err(|e| say!("No se pudo consultar {repo}: {e}", "Could not check {repo}: {e}"))?
         .into_json()
         .map_err(|e| e.to_string())?;
     let asset = release["assets"]
         .as_array()
         .and_then(|a| a.iter().find(|a| a["name"] == name))
-        .ok_or(format!("La última versión de {repo} no trae {name}"))?;
+        .ok_or_else(|| say!("La última versión de {repo} no trae {name}", "The latest version of {repo} does not include {name}"))?;
     let url = asset["browser_download_url"].as_str().unwrap_or_default();
     let sha256 = asset["digest"].as_str().and_then(|d| d.strip_prefix("sha256:"));
     match sha256 {
@@ -66,7 +66,7 @@ fn latest(repo: &str, name: &str) -> Result<Asset, String> {
             size: asset["size"].as_u64().unwrap_or(0),
             sha256: sha.to_lowercase(),
         }),
-        _ => Err(format!("{name} no trae un hash con el que comprobarlo")),
+        _ => Err(say!("{name} no trae un hash con el que comprobarlo", "{name} has no hash to check it against")),
     }
 }
 
@@ -74,7 +74,7 @@ fn unzip(archive: &Path, dest: &Path) -> Result<(), String> {
     let file = fs::File::open(archive).map_err(|e| e.to_string())?;
     zip::ZipArchive::new(file)
         .and_then(|mut z| z.extract(dest))
-        .map_err(|e| format!("No se pudo descomprimir: {e}"))
+        .map_err(|e| say!("No se pudo descomprimir: {e}", "Could not unzip it: {e}"))
 }
 
 fn node_on_path() -> Option<PathBuf> {
@@ -208,7 +208,7 @@ impl Engines {
         if current.is_none() || check_updates {
             let a = latest("yt-dlp/yt-dlp", "yt-dlp_win.zip")?;
             if a.tag.is_empty() || !a.tag.chars().all(|c| c.is_ascii_digit() || c == '.') {
-                return Err("yt-dlp ha publicado una versión con un nombre inesperado".into());
+                return Err(say!("yt-dlp ha publicado una versión con un nombre inesperado", "yt-dlp has published a version with an unexpected name"));
             }
             if current.as_deref() != Some(a.tag.as_str()) {
                 let zip = self.download("yt-dlp", &a)?;
@@ -223,7 +223,7 @@ impl Engines {
                     .is_ok_and(|s| s.success());
                 if !ok {
                     let _ = fs::remove_dir_all(&dest);
-                    return Err("El yt-dlp descargado no arranca; se conserva el anterior".into());
+                    return Err(say!("El yt-dlp descargado no arranca; se conserva el anterior", "The downloaded yt-dlp does not start; keeping the previous one"));
                 }
                 fs::write(self.dir.join("yt-dlp.version"), &a.tag).map_err(|e| e.to_string())?;
             }
@@ -238,11 +238,11 @@ impl Engines {
             s.total = asset.size;
         });
         let path = self.dir.join(format!("{label}.download"));
-        let fail = |e: io::Error| format!("Se cortó la descarga de {label}: {e}");
+        let fail = |e: io::Error| say!("Se cortó la descarga de {label}: {e}", "The {label} download was cut off: {e}");
         let mut body = http()
             .get(&asset.url)
             .call()
-            .map_err(|e| format!("No se pudo descargar {label}: {e}"))?
+            .map_err(|e| say!("No se pudo descargar {label}: {e}", "Could not download {label}: {e}"))?
             .into_reader();
         let mut file = fs::File::create(&path).map_err(fail)?;
         let mut hash = Sha256::new();
@@ -263,7 +263,7 @@ impl Engines {
         }
         if format!("{:x}", hash.finalize()) != asset.sha256 {
             let _ = fs::remove_file(&path);
-            return Err(format!("{label} ha llegado dañado: el hash no coincide"));
+            return Err(say!("{label} ha llegado dañado: el hash no coincide", "{label} arrived damaged: the hash does not match"));
         }
         self.update(|s| s.done = done);
         Ok(path)
