@@ -2,6 +2,7 @@ mod art;
 mod cookies;
 mod engines;
 mod info;
+mod lang;
 mod queue;
 mod splash;
 mod store;
@@ -24,6 +25,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use art::Art;
 use engines::{EngineState, Engines};
+use lang::say;
 use queue::{Job, Queue};
 use sha2::{Digest, Sha256};
 use store::{HistoryEntry, Settings, Store, WindowShape};
@@ -136,9 +138,15 @@ fn settings_get(store: State<Store>) -> Settings {
 #[tauri::command(async)]
 fn settings_set(app: AppHandle, q: Q, settings: Settings) -> Settings {
     let next = app.state::<Store>().set_settings(settings);
+    lang::set(&next.language);
     register_hotkey(&app, next.hotkey);
     q.pump();
     next
+}
+/// El que toca de verdad, con «system» ya resuelto.
+#[tauri::command]
+fn language() -> &'static str {
+    if lang::english() { "en" } else { "es" }
 }
 #[tauri::command(async)]
 fn output_folder(app: AppHandle) -> String {
@@ -147,7 +155,7 @@ fn output_folder(app: AppHandle) -> String {
 #[tauri::command(async)]
 fn pick_folder(app: AppHandle) -> Option<String> {
     let start = output_dir(&app, &app.state::<Store>().settings());
-    let picked = app.dialog().file().set_title("Carpeta de descargas").set_directory(start).blocking_pick_folder()?;
+    let picked = app.dialog().file().set_title(say!("Carpeta de descargas", "Downloads folder")).set_directory(start).blocking_pick_folder()?;
     Some(picked.into_path().ok()?.to_string_lossy().to_string())
 }
 
@@ -164,10 +172,14 @@ fn history_clear(store: State<Store>) -> Vec<HistoryEntry> {
     store.edit_history(Vec::clear)
 }
 
+fn gone() -> String {
+    say!("El archivo ya no está ahí: se ha movido o borrado.", "The file is no longer there: it has been moved or deleted.")
+}
+
 #[tauri::command(async)]
 fn reveal(app: AppHandle, path: String) -> Result<(), String> {
     if !Path::new(&path).is_file() {
-        return Err("El archivo ya no está ahí: se ha movido o borrado.".into());
+        return Err(gone());
     }
     app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())
 }
@@ -177,10 +189,10 @@ fn play(app: AppHandle, path: String) -> Result<(), String> {
     let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
     // Solo se abre lo que esta app descarga, nunca un ejecutable.
     if !["mp4", "mp3", "mkv", "webm", "m4a", "ts", "mov"].contains(&ext.as_str()) {
-        return Err("Ese archivo no es un vídeo ni un audio.".into());
+        return Err(say!("Ese archivo no es un vídeo ni un audio.", "That file is neither a video nor audio."));
     }
     if !p.is_file() {
-        return Err("El archivo ya no está ahí: se ha movido o borrado.".into());
+        return Err(gone());
     }
     app.opener().open_path(path, None::<&str>).map_err(|e| e.to_string())
 }
@@ -226,14 +238,17 @@ fn register_hotkey(app: &AppHandle, on: bool) {
         }
         let app = app.clone();
         thread::spawn(move || {
-            let notify = |title: &str, body: &str| {
+            let notify = |title: String, body: String| {
                 let _ = app.notification().builder().title(title).body(body).show();
             };
             match clipboard_link(app.clone()) {
-                Some(url) if info::is_collection(&url) => notify("Es una lista entera", "Pégala en la ventana para elegir qué vídeos quieres."),
+                Some(url) if info::is_collection(&url) => notify(
+                    say!("Es una lista entera", "That is a whole playlist"),
+                    say!("Pégala en la ventana para elegir qué vídeos quieres.", "Paste it in the window to choose which videos you want."),
+                ),
                 Some(url) => {
                     let s = app.state::<Store>().settings();
-                    notify("Añadido a la cola", &url);
+                    notify(say!("Añadido a la cola", "Added to the queue"), url.clone());
                     app.state::<Arc<Queue>>().add(vec![Job {
                         url,
                         format: s.format,
@@ -242,7 +257,10 @@ fn register_hotkey(app: &AppHandle, on: bool) {
                         ..Default::default()
                     }]);
                 }
-                None => notify("No hay ningún enlace copiado", "Copia primero la dirección del vídeo."),
+                None => notify(
+                    say!("No hay ningún enlace copiado", "There is no copied link"),
+                    say!("Copia primero la dirección del vídeo.", "Copy the address of the video first."),
+                ),
             }
         });
     });
@@ -286,8 +304,10 @@ fn ready(w: WebviewWindow, store: State<Store>) {
 
 pub fn run() {
     let context = tauri::generate_context!();
+    let id = &context.config().identifier;
+    lang::set(&store::language(id));
     // Lo primero de todo: abrir la ventana tarda un segundo, y más con el PC recién encendido.
-    splash::open(&context.config().identifier);
+    splash::open(id);
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(w) = app.get_webview_window("main") {
@@ -341,7 +361,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             ready, is_list, read_link, cancel_read, peek_link, art_get, queue_get, queue_add, queue_pause, queue_resume, queue_remove, queue_clear_done,
-            settings_get, settings_set, output_folder, pick_folder, history_get, history_remove, history_clear,
+            settings_get, settings_set, language, output_folder, pick_folder, history_get, history_remove, history_clear,
             reveal, play, open_folder, browsers, clipboard_link, engines_get, engines_update
         ])
         .build(context)

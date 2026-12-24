@@ -12,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{cookies, engines::Engines, hidden, http, kill_tree, short_hash, store::Settings};
+use crate::{cookies, engines::Engines, hidden, http, kill_tree, lang::say, short_hash, store::Settings};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -238,7 +238,7 @@ fn run_json(exe: &Path, args: &[String], limit: Duration) -> Result<Vec<u8>, Str
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("No se pudo abrir yt-dlp: {e}"))?;
+        .map_err(|e| say!("No se pudo abrir yt-dlp: {e}", "Could not open yt-dlp: {e}"))?;
     let pid = child.id();
     *READING.lock().unwrap() = Some(pid);
     let mut stdout = child.stdout.take().unwrap();
@@ -261,7 +261,7 @@ fn run_json(exe: &Path, args: &[String], limit: Duration) -> Result<Vec<u8>, Str
                 kill_tree(pid);
                 let _ = child.wait();
                 READING.lock().unwrap().take_if(|p| *p == pid);
-                return Err("El sitio tarda demasiado en responder. Reintenta en un rato.".into());
+                return Err(say!("El sitio tarda demasiado en responder. Reintenta en un rato.", "The site is taking too long to answer. Try again in a while."));
             }
             None => thread::sleep(Duration::from_millis(25)),
         }
@@ -295,16 +295,16 @@ pub fn clean_error(stderr: &str) -> String {
     let errors: Vec<&str> = lines.iter().filter_map(|l| l.strip_prefix("ERROR:")).map(str::trim).collect();
     match errors.last().or(lines.last()) {
         Some(l) => l.to_string(),
-        None => "yt-dlp se cerró sin decir por qué.".into(),
+        None => say!("yt-dlp se cerró sin decir por qué.", "yt-dlp closed without saying why."),
     }
 }
 
 pub fn fetch(e: &Engines, s: &Settings, cache: &Path, url: &str, as_list: bool) -> Result<Info, String> {
     if !valid(url) {
-        return Err("Eso no parece un enlace. Tiene que empezar por http.".into());
+        return Err(say!("Eso no parece un enlace. Tiene que empezar por http.", "That does not look like a link. It has to start with http."));
     }
     cancel();
-    let exe = e.ytdlp().ok_or("Todavía se está preparando yt-dlp.")?;
+    let exe = e.ytdlp().ok_or_else(|| say!("Todavía se está preparando yt-dlp.", "yt-dlp is still getting ready."))?;
     let list = as_list || is_collection(url);
     let mut args: Vec<String> = ["--ignore-config", "--skip-download", "--dump-single-json", "--no-warnings"]
         .map(String::from)
@@ -320,7 +320,7 @@ pub fn fetch(e: &Engines, s: &Settings, cache: &Path, url: &str, as_list: bool) 
 
     let limit = Duration::from_secs(if list { 120 } else { 60 });
     let raw = run_json(&exe, &args, limit).map_err(|m| cookies::explain(&m, s, url))?;
-    let data: Value = serde_json::from_slice(&raw).map_err(|_| "yt-dlp devolvió algo ilegible.")?;
+    let data: Value = serde_json::from_slice(&raw).map_err(|_| say!("yt-dlp devolvió algo ilegible.", "yt-dlp returned something unreadable."))?;
 
     if let Some(items) = data["entries"].as_array() {
         let entries: Vec<Entry> = items
@@ -342,10 +342,10 @@ pub fn fetch(e: &Engines, s: &Settings, cache: &Path, url: &str, as_list: bool) 
             })
             .collect();
         if entries.is_empty() {
-            return Err("No hay vídeos accesibles en esa lista.".into());
+            return Err(say!("No hay vídeos accesibles en esa lista.", "There are no videos you can access in that playlist."));
         }
         return Ok(Info::Playlist {
-            title: text(&data, &["title"]).unwrap_or_else(|| "Lista sin nombre".into()),
+            title: text(&data, &["title"]).unwrap_or_else(|| say!("Lista sin nombre", "Untitled playlist")),
             uploader: text(&data, &["uploader", "channel"]),
             entries,
         });

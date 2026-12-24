@@ -6,7 +6,7 @@ use std::{
     sync::Mutex,
 };
 
-use crate::queue::Job;
+use crate::{lang, queue::Job};
 
 const HISTORY_LIMIT: usize = 500;
 
@@ -34,6 +34,8 @@ pub struct Settings {
     pub cookies_scope: String,
     /// system | light | dark
     pub theme: String,
+    /// system | es | en
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -52,10 +54,11 @@ impl Default for Settings {
             speed_limit: 0,
             skip_downloaded: true,
             subtitles: "off".into(),
-            subtitle_langs: "es,en".into(),
+            subtitle_langs: if lang::windows_in_english() { "en" } else { "es,en" }.into(),
             cookies_browser: "off".into(),
             cookies_scope: "auth".into(),
             theme: "system".into(),
+            language: "system".into(),
         }
     }
 }
@@ -104,6 +107,12 @@ fn write<T: Serialize>(path: &Path, data: &T) {
     if let Err(e) = result {
         eprintln!("No se pudo escribir {}: {e}", path.display());
     }
+}
+
+/// El idioma elegido, sin esperar a que Tauri esté en marcha: el cartel de carga ya lo necesita.
+pub fn language(identifier: &str) -> String {
+    let dir = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_default().join(identifier);
+    read::<Settings>(&dir.join("settings.json")).unwrap_or_default().language
 }
 
 /// Trae ajustes e historial de la versión 1 (Electron). Solo copia, y una vez.
@@ -184,5 +193,17 @@ impl Store {
     pub fn save_queue(&self, jobs: &[Job]) {
         let _guard = self.queue_file.lock().unwrap();
         write(&self.dir.join("queue.json"), &jobs);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Los ajustes guardados antes de que hubiera idiomas tienen que seguir valiendo.
+    #[test]
+    fn los_ajustes_de_antes_siguen_al_de_windows() {
+        let s: Settings = serde_json::from_str(r#"{"concurrency": 4, "theme": "dark", "subtitleLangs": "fr"}"#).unwrap();
+        assert_eq!((s.concurrency, s.theme.as_str(), s.subtitle_langs.as_str(), s.language.as_str()), (4, "dark", "fr", "system"));
     }
 }

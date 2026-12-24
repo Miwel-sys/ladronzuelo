@@ -1,7 +1,8 @@
 import { api, type Job } from './api';
 import { BRAND, dress, paint } from './art';
+import { t } from './i18n';
 import { mood } from './scene';
-import { drawSack, hand } from './sprites';
+import { hand } from './sprites';
 import { $, clock, h, icon, iconAct, morph, size } from './util';
 
 interface Card {
@@ -55,21 +56,21 @@ export const onShowQueue = (run: () => void) => (showQueue = run);
 function say(j: Job): string {
   switch (j.status) {
     case 'queued':
-      return 'En espera';
+      return t.queued;
     case 'paused':
-      return 'En pausa';
+      return t.paused;
     case 'retrying':
-      return `Se ha cortado. Reintentando en unos segundos`;
+      return t.retrying;
     case 'error':
-      return j.error ?? 'Ha fallado';
+      return j.error ?? t.failed;
     case 'done':
-      return [j.existed ? 'Ya estaba en la carpeta' : '', j.format === 'mp3' ? 'MP3' : 'MP4', size(j.bytes)].filter(Boolean).join(', ');
+      return [j.existed ? t.existed : '', j.format === 'mp3' ? 'MP3' : 'MP4', size(j.bytes)].filter(Boolean).join(', ');
   }
-  if (j.stage === 'read') return 'Abriendo la puerta';
-  if (j.stage === 'convert') return j.format === 'mp3' ? 'Convirtiendo a MP3' : 'Uniendo vídeo y audio';
-  if (j.isLive) return `Grabando el directo, ${size(j.downloaded) || '0 MB'}`;
+  if (j.stage === 'read') return t.opening;
+  if (j.stage === 'convert') return j.format === 'mp3' ? t.toMp3 : t.merging;
+  if (j.isLive) return t.recording(size(j.downloaded) || '0 MB');
   return (
-    [j.speed && `${size(j.speed)}/s`, j.eta != null && `quedan ${clock(j.eta)}`, size(j.total) && `de ${size(j.total)}`].filter(Boolean).join(', ') || 'Descargando'
+    [j.speed && `${size(j.speed)}/s`, j.eta != null && t.left(clock(j.eta)), size(j.total) && t.ofTotal(size(j.total))].filter(Boolean).join(', ') || t.downloading
   );
 }
 
@@ -103,22 +104,22 @@ function createCard(first: Job): Card {
     el.dataset.status = j.status;
     el.dataset.wait = String(j.status === 'running' && !pouring);
     el.style.setProperty('--p', (part / 100).toFixed(4));
-    pct.textContent = pouring && (j.status === 'running' || j.status === 'paused') ? `${Math.floor(part)} %` : '';
+    pct.textContent = pouring && (j.status === 'running' || j.status === 'paused') ? t.percent(Math.floor(part)) : '';
 
     const now = `${j.status}|${j.file}|${j.title}`;
     if (now === shape) return;
     shape = now;
     const file = j.status === 'done' ? j.file : null;
     shot.disabled = !file;
-    shot.title = file ? 'Abrir' : '';
-    shot.setAttribute('aria-label', file ? `Abrir: ${j.title}` : '');
+    shot.title = file ? t.open : '';
+    shot.setAttribute('aria-label', file ? `${t.open}: ${j.title}` : '');
     shot.onclick = () => file && api.play(file).catch((e) => (note.textContent = String(e)));
     const buttons = [
-      file && iconAct('folder', 'Ver en la carpeta', () => api.reveal(file), j.title),
-      ['running', 'queued', 'retrying'].includes(j.status) && iconAct('pause', 'Pausar', () => api.pause(j.id), j.title),
-      j.status === 'paused' && iconAct('play', 'Seguir', () => api.resume(j.id), j.title),
-      j.status === 'error' && iconAct('again', 'Reintentar', () => api.resume(j.id), j.title),
-      iconAct('close', 'Quitar de la lista', () => api.remove(j.id), j.title),
+      file && iconAct('folder', t.showInFolder, () => api.reveal(file), j.title),
+      ['running', 'queued', 'retrying'].includes(j.status) && iconAct('pause', t.pause, () => api.pause(j.id), j.title),
+      j.status === 'paused' && iconAct('play', t.resume, () => api.resume(j.id), j.title),
+      j.status === 'error' && iconAct('again', t.retry, () => api.resume(j.id), j.title),
+      iconAct('close', t.remove, () => api.remove(j.id), j.title),
     ];
     acts.replaceChildren(...buttons.filter((b): b is HTMLButtonElement => Boolean(b)));
   };
@@ -159,8 +160,11 @@ function draw(jobs: Job[]) {
 
 export const updateJob = (j: Job) => cards.get(j.id)?.update(j);
 
-export function mountQueue() {
-  drawSack();
+/** Vuelve a escribirlo todo, por si ha cambiado el idioma. */
+export function rewriteQueue(jobs: Job[]) {
+  for (const { el } of cards.values()) el.remove();
+  cards.clear();
   // La polilla sale del saco cada vez que se queda vacío.
-  $('queue-empty').append(h('div', { className: 'sack' }, h('i', { className: 'moth' })), h('h2', {}, 'El saco está vacío'), h('p', {}, 'Lo que descargues irá cayendo aquí.'));
+  $('queue-empty').replaceChildren(h('div', { className: 'sack' }, h('i', { className: 'moth' })), h('h2', {}, t.emptySack), h('p', {}, t.emptySackHint));
+  draw(jobs);
 }

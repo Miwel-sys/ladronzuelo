@@ -20,6 +20,7 @@ use crate::{
     hidden,
     info::{clean_error, valid},
     kill_tree,
+    lang::say,
     store::{HistoryEntry, Settings, Store},
 };
 
@@ -108,7 +109,7 @@ fn clock(total: u64) -> String {
 fn folder_name(name: &str) -> String {
     let clean: String = name.chars().filter(|c| !c.is_control() && !r#"<>:"/\|?*"#.contains(*c)).take(100).collect();
     let clean = clean.trim().trim_end_matches(['.', ' ']);
-    if clean.is_empty() { "Lista".into() } else { clean.into() }
+    if clean.is_empty() { say!("Lista", "Playlist") } else { clean.into() }
 }
 
 /// Instagram llama «Video by fulano» a todo lo de fulano; Facebook hace algo parecido.
@@ -135,8 +136,9 @@ fn template(job: &Job, s: &Settings, base: &Path) -> PathBuf {
         tag += &format!(" ({}p)", job.video_quality);
     }
     if job.trim_start.is_some() || job.trim_end.is_some() {
-        let end = job.trim_end.map_or("final".into(), |e| clock(e).replace(':', "."));
-        tag += &format!(" [{} a {end}]", clock(job.trim_start.unwrap_or(0)).replace(':', "."));
+        let end = job.trim_end.map_or_else(|| say!("final", "end"), |e| clock(e).replace(':', "."));
+        let start = clock(job.trim_start.unwrap_or(0)).replace(':', ".");
+        tag += &say!(" [{start} a {end}]", " [{start} to {end}]");
     }
     dir.join(format!("{index}%(title).150B{tag}.%(ext)s"))
 }
@@ -457,14 +459,14 @@ impl Queue {
         let _ = self.app.emit("history", history);
         let focused = self.app.get_webview_window("main").is_some_and(|w| w.is_focused().unwrap_or(false));
         if s.notifications && !focused {
-            let _ = self.app.notification().builder().title("Descarga terminada").body(&j.title).show();
+            let _ = self.app.notification().builder().title(say!("Descarga terminada", "Download finished")).body(&j.title).show();
         }
     }
 
     fn execute(&self, job: &Job) -> Result<(), String> {
         let engines = self.app.state::<Engines>();
         let settings = self.app.state::<Store>().settings();
-        let exe = engines.ytdlp().ok_or("Falta yt-dlp")?;
+        let exe = engines.ytdlp().ok_or_else(|| say!("Falta yt-dlp", "yt-dlp is missing"))?;
         let out = crate::output_dir(&self.app, &settings);
 
         // Lo que ya se leyó al pegar el enlace vale para el primer intento.
@@ -483,7 +485,7 @@ impl Queue {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|e| format!("No se pudo abrir yt-dlp: {e}"))?;
+            .map_err(|e| say!("No se pudo abrir yt-dlp: {e}", "Could not open yt-dlp: {e}"))?;
         // Se apunta con la cola bloqueada: si acaban de pausarlo, muere aquí.
         let alive = self.with(&job.id, job.run, |_| {
             self.pids.lock().unwrap().insert(job.id.clone(), child.id());
@@ -565,6 +567,8 @@ mod tests {
         j.trim_start = Some(65);
         let otro = template(&j, &s, Path::new(r"C:\50% off"));
         assert!(otro.to_string_lossy().ends_with("(720p) [00.01.05 a final].%(ext)s"));
+        crate::lang::set("en");
+        assert!(template(&j, &s, Path::new("C:")).to_string_lossy().ends_with("(720p) [00.01.05 to end].%(ext)s"));
         j = Job { url: "https://www.instagram.com/p/x/".into(), playlist_index: Some(2), ..job() };
         assert!(template(&j, &s, Path::new("C:")).to_string_lossy().ends_with("02 - %(title).150B [%(id)s].%(ext)s"));
     }

@@ -2,7 +2,10 @@
 use serde::Serialize;
 use std::{env, fs, path::PathBuf};
 
-use crate::store::Settings;
+use crate::{
+    lang::{english, say},
+    store::Settings,
+};
 
 /// (id, nombre, variable de entorno, carpeta de datos)
 const BROWSERS: &[(&str, &str, &str, &str)] = &[
@@ -52,40 +55,66 @@ pub fn args(s: &Settings, url: &str) -> Vec<String> {
     vec!["--cookies-from-browser".into(), s.cookies_browser.clone()]
 }
 
-/// Fallos conocidos y cómo contarlos. Gana el primero que encaje.
-const KNOWN: &[(&[&str], &str)] = &[
-    (&["no space left"], "No queda espacio en el disco."),
+/// Lo que dice yt-dlp y cómo contarlo, en español y en inglés.
+type Told = (&'static [&'static str], &'static str, &'static str);
+
+/// Fallos conocidos. Gana el primero que encaje.
+const KNOWN: &[Told] = &[
+    (&["no space left"], "No queda espacio en el disco.", "There is no space left on the disk."),
     (
         &["getaddrinfo", "failed to resolve", "timed out", "connection reset", "connection refused", "network is unreachable"],
         "No hay conexión con el sitio. Comprueba internet y reintenta.",
+        "Could not reach the site. Check your internet connection and try again.",
     ),
-    (&["private video", "video is private", "is private"], "El vídeo es privado."),
-    (&["members-only", "join this channel"], "Es solo para miembros del canal."),
-    (&["will begin in", "premieres in", "has not started"], "Todavía no ha empezado."),
-    (&["not currently live", "is offline"], "Ese canal no está emitiendo ahora."),
-    (&["in your country", "geo restrict", "geo-restrict", "from your location", "in your region"], "No se puede ver desde tu país."),
-    (&["drm"], "Está protegido con DRM y no se puede descargar."),
-    (&["requires payment", "requires purchase"], "Es de pago."),
-    (&["ip address is blocked"], "El sitio no deja ver esa publicación desde tu conexión."),
-    (&["http error 429", "too many requests"], "El sitio ha recibido demasiadas peticiones tuyas. Espera un rato y reintenta."),
+    (&["private video", "video is private", "is private"], "El vídeo es privado.", "The video is private."),
+    (&["members-only", "join this channel"], "Es solo para miembros del canal.", "It is only for members of the channel."),
+    (&["will begin in", "premieres in", "has not started"], "Todavía no ha empezado.", "It has not started yet."),
+    (&["not currently live", "is offline"], "Ese canal no está emitiendo ahora.", "That channel is not live right now."),
+    (
+        &["in your country", "geo restrict", "geo-restrict", "from your location", "in your region"],
+        "No se puede ver desde tu país.",
+        "It cannot be watched from your country.",
+    ),
+    (&["drm"], "Está protegido con DRM y no se puede descargar.", "It is protected with DRM and cannot be downloaded."),
+    (&["requires payment", "requires purchase"], "Es de pago.", "You have to pay for it."),
+    (
+        &["ip address is blocked"],
+        "El sitio no deja ver esa publicación desde tu conexión.",
+        "The site does not allow that post to be seen from your connection.",
+    ),
+    (
+        &["http error 429", "too many requests"],
+        "El sitio ha recibido demasiadas peticiones tuyas. Espera un rato y reintenta.",
+        "The site has had too many requests from you. Wait a while and try again.",
+    ),
 ];
 
 const LOGIN: &[&str] = &[
     "login required", "log in", "sign in", "logged in", "logged-in", "authentication", "empty media response", "rate-limit reached",
 ];
 
-const AFTER_LOGIN: &[(&[&str], &str)] = &[
+const AFTER_LOGIN: &[Told] = &[
     (
         &["unavailable", "not available", "no longer available", "has been removed", "removed by the uploader", "http error 404", "http error 410", "does not exist"],
         "El enlace no lleva a nada: lo han quitado o no existe.",
+        "The link leads nowhere: it has been removed or never existed.",
     ),
     (
         &["unsupported url", "no video could be found", "there is no video", "no media found", "no video formats found", "no formats found"],
         "En ese enlace no hay ningún vídeo.",
+        "There is no video in that link.",
     ),
-    (&["http error 5"], "El sitio está fallando. Reintenta en un rato."),
-    (&["http error 403"], "El sitio ha rechazado la descarga. Reintenta en un rato."),
-    (&["unable to extract", "please report this issue"], "El sitio ha cambiado y yt-dlp no lo entiende. Busca una versión nueva en Ajustes."),
+    (&["http error 5"], "El sitio está fallando. Reintenta en un rato.", "The site is having trouble. Try again in a while."),
+    (
+        &["http error 403"],
+        "El sitio ha rechazado la descarga. Reintenta en un rato.",
+        "The site has refused the download. Try again in a while.",
+    ),
+    (
+        &["unable to extract", "please report this issue"],
+        "El sitio ha cambiado y yt-dlp no lo entiende. Busca una versión nueva en Ajustes.",
+        "The site has changed and yt-dlp does not understand it. Check for updates in Settings.",
+    ),
 ];
 
 /// Quita el «[sitio] código:» de delante y la coletilla de yt-dlp.
@@ -98,23 +127,26 @@ fn bare(raw: &str) -> &str {
     text.split("; please report").next().unwrap_or(text).trim()
 }
 
-/// Traduce los fallos más habituales a algo que se pueda arreglar.
+/// Cuenta los fallos más habituales como algo que se pueda arreglar.
 pub fn explain(raw: &str, s: &Settings, url: &str) -> String {
     let m = raw.to_lowercase();
     let has = |needles: &[&str]| needles.iter().any(|n| m.contains(n));
-    let find = |list: &[(&[&str], &str)]| list.iter().find(|(needles, _)| has(needles)).map(|x| x.1.to_string());
+    let find = |list: &[Told]| list.iter().find(|x| has(x.0)).map(|x| if english() { x.2 } else { x.1 }.to_string());
     let name = BROWSERS.iter().find(|b| b.0 == s.cookies_browser).map(|b| b.1);
     let used = !args(s, url).is_empty();
 
     if let Some(name) = name.filter(|_| used) {
         if m.contains("cookie") && has(&["could not copy", "database is locked"]) {
-            return format!("{name} no deja leer tu sesión mientras está abierto. Ciérralo del todo y reintenta.");
+            return say!(
+                "{name} no deja leer tu sesión mientras está abierto. Ciérralo del todo y reintenta.",
+                "{name} does not let anyone read your session while it is open. Close it completely and try again."
+            );
         }
         if has(&["failed to decrypt", "dpapi"]) {
-            return format!("No se pudo descifrar la sesión de {name}. Prueba con Firefox en Ajustes.");
+            return say!("No se pudo descifrar la sesión de {name}. Prueba con Firefox en Ajustes.", "Could not decrypt the {name} session. Try Firefox in Settings.");
         }
         if m.contains("could not find") && m.contains("cookies") {
-            return format!("No hay ninguna sesión guardada en {name}.");
+            return say!("No hay ninguna sesión guardada en {name}.", "There is no session saved in {name}.");
         }
     }
     if let Some(known) = find(KNOWN) {
@@ -122,16 +154,16 @@ pub fn explain(raw: &str, s: &Settings, url: &str) -> String {
     }
     if has(LOGIN) {
         let why = if m.contains("not a bot") {
-            "El sitio cree que eres un robot"
+            say!("El sitio cree que eres un robot", "The site thinks you are a robot")
         } else if has(&["your age", "nsfw", "age-restricted"]) {
-            "Es solo para mayores de edad"
+            say!("Es solo para mayores de edad", "It is for adults only")
         } else {
-            "El sitio pide iniciar sesión"
+            say!("El sitio pide iniciar sesión", "The site asks you to log in")
         };
         return match name {
-            Some(n) if used => format!("{why}. Comprueba que tienes la sesión abierta en {n}."),
-            Some(n) => format!("{why}. En Ajustes, usa la sesión de {n} en todos los sitios."),
-            None => format!("{why}. En Ajustes puedes usar la sesión de tu navegador."),
+            Some(n) if used => say!("{why}. Comprueba que tienes la sesión abierta en {n}.", "{why}. Check that you are logged in on {n}."),
+            Some(n) => say!("{why}. En Ajustes, usa la sesión de {n} en todos los sitios.", "{why}. In Settings, use your {n} session on all sites."),
+            None => say!("{why}. En Ajustes puedes usar la sesión de tu navegador.", "{why}. In Settings you can use the session from your browser."),
         };
     }
     find(AFTER_LOGIN).unwrap_or_else(|| bare(raw).to_string())
@@ -170,5 +202,10 @@ mod tests {
         s.cookies_scope = "auth".into();
         assert!(explain("Sign in", &s, yt).ends_with("usa la sesión de Firefox en todos los sitios."));
         assert!(explain("Login required", &s, "https://instagram.com/p/x").ends_with("abierta en Firefox."));
+
+        crate::lang::set("en");
+        assert_eq!(explain("[youtube] x: Private video", &s, yt), "The video is private.");
+        assert_eq!(explain("[x] 1: Unable to extract title", &s, yt), "The site has changed and yt-dlp does not understand it. Check for updates in Settings.");
+        assert_eq!(explain("Sign in", &s, yt), "The site asks you to log in. In Settings, use your Firefox session on all sites.");
     }
 }

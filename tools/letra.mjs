@@ -69,7 +69,7 @@ const CHARS = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZabcdefghijklmnñopqrstuvwxyzáéíó�
  * Nadie escribe dos veces igual la misma letra. En estos grupos, la que lleva un número
  * detrás sale de otra pasada; van como ligaduras, así que el texto sigue siendo el que es.
  */
-const TWICE = ['l1l', 'ga1s1', 'ga1r1', 'e1nl', 'l1ac1e', 'te1s1', 'i1al', 'ha1n1', 'e1st', 'va1c', 'o1s', 'e1nt', 'e1mb', 'c1i1ó'];
+const TWICE = ['l1l', 'ga1s1', 'ga1r1', 'e1nl', 'l1ac1e', 'te1s1', 'i1al', 'ha1n1', 'e1st', 'va1c', 'o1s', 'e1nt', 'e1mb', 'c1i1ó', 't1t', 'e1e', 'c1c', 'p1p', 'o1wnlo', 't1it'];
 
 /** Azar que siempre sale igual. */
 const hash = (a, b) => {

@@ -1,5 +1,6 @@
 import { api, type Board, type Entry, type NewJob, type Peek, type Playlist, type Video } from './api';
 import { BRAND, art } from './art';
+import { t } from './i18n';
 import { cardArrives, showQueue, slide } from './queue';
 import { save, settings } from './settings';
 import { dye, mood, mountScene, police, say, stage } from './scene';
@@ -78,10 +79,10 @@ function preview(frame: HTMLElement, b: Board, t: number) {
 }
 
 function showVideo(v: Video, mine: number) {
-  showAbout(v, v.inPlaylist && act('Ver la lista entera', () => read(link, true)));
+  showAbout(v, v.inPlaylist && act(t.wholeList, () => read(link, true)));
   showPicture(v.thumbnail, mine);
   const { shot, frame, tag } = picture;
-  const rest = v.isLive ? 'En directo' : clock(v.duration);
+  const rest = v.isLive ? t.live : clock(v.duration);
   tag.textContent = rest;
   tag.hidden = !rest;
   $('catch').replaceChildren(shot);
@@ -90,17 +91,15 @@ function showVideo(v: Video, mine: number) {
   const scrub = v.boards?.scrub;
   trim = createTrim(
     v,
-    (t, chapter) => {
-      tag.textContent = t == null ? rest : [clock(t), chapter].filter(Boolean).join('  ');
-      frame.hidden = t == null || !scrub;
-      if (t != null && scrub) preview(frame, scrub, t);
+    (at, chapter) => {
+      tag.textContent = at == null ? rest : [clock(at), chapter].filter(Boolean).join('  ');
+      frame.hidden = at == null || !scrub;
+      if (at != null && scrub) preview(frame, scrub, at);
     },
     renderGo,
   );
   $('catch').append(trim.el);
 }
-
-const videos = (n: number) => `${n} ${n === 1 ? 'vídeo' : 'vídeos'}`;
 
 async function showList(p: Playlist) {
   const had = settings.skipDownloaded ? new Set((await api.history()).map((e) => e.url)) : new Set<string>();
@@ -122,7 +121,7 @@ async function showList(p: Playlist) {
   };
   $('catch').className = 'catch list';
   $('catch').replaceChildren(
-    h('div', { className: 'pick' }, h('span', {}, `${videos(p.entries.length)}${skipped ? `, ${skipped} ya en tu saco` : ''}`), act('Todos', all(true)), act('Ninguno', all(false))),
+    h('div', { className: 'pick' }, h('span', {}, t.videos(p.entries.length) + (skipped ? t.owned(skipped) : '')), act(t.all, all(true)), act(t.none, all(false))),
     h('div', { className: 'entries' }, ...boxes.map(({ box, entry }) => h('label', {}, box, h('span', {}, entry.title), h('small', {}, clock(entry.duration))))),
   );
   showAbout({ title: p.title, uploader: p.uploader, thumbnail: null });
@@ -158,7 +157,7 @@ function choices(): Choice[] {
     }));
   }
   return [
-    ['best', 'Máxima'],
+    ['best', t.best],
     ['1080', '1080p'],
     ['720', '720p'],
     ['480', '480p'],
@@ -178,7 +177,7 @@ function renderChoices() {
     (top && Number(wanted) >= top ? offers[0] : offers.find((o) => Number(o.value) <= Number(wanted))) ??
     offers[offers.length - 1];
   quality.replaceChildren(
-    h('legend', { className: 'sr' }, audio() ? 'Calidad del audio' : 'Calidad del vídeo'),
+    h('legend', { className: 'sr' }, audio() ? t.audioQuality : t.videoQuality),
     ...offers.map((o) => {
       const input = h('input', { type: 'radio', name: 'quality', value: o.value, checked: o === picked });
       input.onchange = () => {
@@ -198,7 +197,7 @@ function renderGo() {
   if (part && bytes && info?.kind === 'video' && info.duration) {
     bytes *= ((cut.end ?? info.duration) - (cut.start ?? 0)) / info.duration;
   }
-  const what = info?.kind === 'playlist' ? videos(chosen.size) : part ? 'el trozo' : '';
+  const what = info?.kind === 'playlist' ? t.videos(chosen.size) : part ? t.clip : '';
   $('go-what').textContent = [what, size(bytes)].filter(Boolean).join(', ');
 }
 
@@ -213,7 +212,7 @@ export async function read(next: string, asList = false) {
   url.value = next;
   mood('busy');
   await morph(() => {
-    skeleton(asList ? 'Leyendo la lista…' : 'Mirando qué hay…');
+    skeleton(asList ? t.readingList : t.reading);
     renderChoices();
     renderGo();
     enter('reading');
@@ -227,7 +226,7 @@ export async function read(next: string, asList = false) {
         early = p;
         showAbout(p);
         showPicture(p.thumbnail, mine);
-        $('catch').querySelector('.times')?.replaceChildren(h('output', {}, 'Mirando calidades…'));
+        $('catch').querySelector('.times')?.replaceChildren(h('output', {}, t.readingQuality));
       },
       () => {},
     );
@@ -254,8 +253,8 @@ export async function read(next: string, asList = false) {
     if (mine !== turn) return;
     mood('scared');
     morph(() => {
-      say('Nos han', 'pillado');
-      $('hint').replaceChildren(h('p', {}, String(e)), act('Volver a intentarlo', () => read(next, asList)));
+      say(...t.caught);
+      $('hint').replaceChildren(h('p', {}, String(e)), act(t.tryAgain, () => read(next, asList)));
       enter('error');
       police();
     });
@@ -264,8 +263,8 @@ export async function read(next: string, asList = false) {
 
 function hint() {
   $('hint').replaceChildren(
-    h('p', {}, 'Vale casi cualquier sitio: YouTube, TikTok, X, Instagram, Twitch, SoundCloud…'),
-    ...(settings.hotkey ? [h('p', {}, h('kbd', {}, 'Ctrl'), ' ', h('kbd', {}, 'Mayús'), ' ', h('kbd', {}, 'D'), ' se lleva el enlace copiado sin abrir la ventana.')] : []),
+    h('p', {}, t.anySite),
+    ...(settings.hotkey ? [h('p', {}, h('kbd', {}, 'Ctrl'), ' ', h('kbd', {}, t.shift), ' ', h('kbd', {}, 'D'), t.hotkeyHint)] : []),
   );
 }
 
@@ -279,7 +278,7 @@ function clean() {
   link = '';
   url.value = '';
   pane.scrollTop = 0;
-  say('Suelta', 'el enlace');
+  say(...t.askLink);
   hint();
   enter('empty');
   dye(BRAND);
@@ -324,9 +323,9 @@ function jobs(): NewJob[] | null {
 }
 
 async function download() {
-  if (!info && (await api.isList(link))) return toast('Espera un poco: hay que ver qué vídeos tiene la lista.');
+  if (!info && (await api.isList(link))) return toast(t.waitList);
   const items = jobs();
-  if (!items?.length) return toast('Marca al menos un vídeo.');
+  if (!items?.length) return toast(t.pickOne);
 
   // La foto viaja del panel a su tarjeta en la cola.
   const flying = picture.img;
@@ -351,7 +350,7 @@ form.onsubmit = (e) => {
   e.preventDefault();
   const text = url.value.trim();
   if (!isLink(text)) {
-    toast('Pega un enlace que empiece por http.');
+    toast(t.needHttp);
     url.focus();
   } else if (text !== link || state() === 'empty' || state() === 'error') {
     read(text);
@@ -373,8 +372,23 @@ export async function offerClipboard() {
   if (found && found !== offered && !url.value) read(found);
 }
 
+/** Vuelve a escribir el panel, por si ha cambiado el idioma. */
+export function rewriteLink() {
+  if (state() === 'empty') {
+    say(...t.askLink);
+    hint();
+    stage();
+  } else if (info?.kind === 'video') {
+    showVideo(info, turn);
+  } else if (info || state() === 'error') {
+    read(link, info?.kind === 'playlist');
+  }
+  renderChoices();
+  renderGo();
+}
+
 export function mountLink() {
-  say('Suelta', 'el enlace');
+  say(...t.askLink);
   hint();
   mountScene(url);
   dye(BRAND);
@@ -389,7 +403,7 @@ export function mountLink() {
   $('paste').onclick = async () => {
     const found = await api.clipboardLink().catch(() => null);
     if (found) take(found);
-    else toast('No hay ningún enlace copiado.');
+    else toast(t.nothingCopied);
   };
   url.oninput = () => {
     const text = url.value.trim();
@@ -429,7 +443,7 @@ export function mountLink() {
     pane.classList.remove('drop');
     const text = (e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text') || '').split('\n')[0].trim();
     if (isLink(text)) take(text);
-    else toast('Eso no es un enlace.');
+    else toast(t.notALink);
   });
   addEventListener('focus', () => offerClipboard().catch(() => {}));
 }

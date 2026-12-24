@@ -1,5 +1,6 @@
 import { api, type HistoryEntry } from './api';
 import { BRAND, dress, paint } from './art';
+import { lang, t } from './i18n';
 import { robberies } from './scene';
 import { $, h, icon, iconAct, size, toast } from './util';
 
@@ -10,17 +11,17 @@ const search = $<HTMLInputElement>('search');
 function day(ms: number): string {
   const d = new Date(ms);
   const midnight = new Date().setHours(0, 0, 0, 0);
-  if (ms >= midnight) return 'Hoy';
-  if (ms >= midnight - 864e5) return 'Ayer';
-  const month = d.toLocaleDateString('es', { month: 'long', year: 'numeric' });
+  if (ms >= midnight) return t.today;
+  if (ms >= midnight - 864e5) return t.yesterday;
+  const month = d.toLocaleDateString(lang, { month: 'long', year: 'numeric' });
   return month[0].toUpperCase() + month.slice(1);
 }
 
 function tile(e: HistoryEntry) {
   const img = h('img', { alt: '', loading: 'lazy', decoding: 'async' });
   const file = e.file;
-  const shot = h('button', { type: 'button', className: 'shot', disabled: !file, title: file ? 'Abrir' : '' }, img, icon('play'));
-  shot.setAttribute('aria-label', `Abrir: ${e.title}`);
+  const shot = h('button', { type: 'button', className: 'shot', disabled: !file, title: file ? t.open : '' }, img, icon('play'));
+  shot.setAttribute('aria-label', `${t.open}: ${e.title}`);
   shot.onclick = () => file && api.play(file).catch(toast);
   const el = h(
     'li',
@@ -31,9 +32,9 @@ function tile(e: HistoryEntry) {
     h(
       'div',
       { className: 'acts' },
-      file && iconAct('folder', 'Ver en la carpeta', () => api.reveal(file), e.title),
-      iconAct('retake', 'Volver a usar el enlace', () => reuse(e.url), e.title),
-      iconAct('close', 'Quitar del historial', async () => renderHistory(await api.forget(e.id)), e.title),
+      file && iconAct('folder', t.showInFolder, () => api.reveal(file), e.title),
+      iconAct('retake', t.reuse, () => reuse(e.url), e.title),
+      iconAct('close', t.forget, async () => renderHistory(await api.forget(e.id)), e.title),
     ),
   );
   paint(el, BRAND);
@@ -67,17 +68,17 @@ export function renderHistory(next = entries) {
         'ul',
         { className: 'tiles' },
         ...items.map((e) => {
-          const t = tile(e);
-          wear.set(t.el, t.wear);
-          seen.observe(t.el);
-          return t.el;
+          const made = tile(e);
+          wear.set(made.el, made.wear);
+          seen.observe(made.el);
+          return made.el;
         }),
       ),
     ]),
   );
   const empty = $('history-empty');
   empty.hidden = found.length > 0;
-  empty.textContent = entries.length ? `Nada coincide con «${search.value.trim()}».` : 'Todavía no has descargado nada.';
+  empty.textContent = entries.length ? t.noMatch(search.value.trim()) : t.nothingYet;
   $('clear-history').hidden = search.hidden = !entries.length;
 }
 
@@ -88,7 +89,7 @@ export function mountHistory(onReuse: (url: string) => void) {
   const clear = $('clear-history');
   const calm = () => {
     delete clear.dataset.sure;
-    clear.textContent = 'Vaciar';
+    clear.textContent = t.empty;
   };
   clear.onblur = calm;
   clear.onclick = async () => {
@@ -97,7 +98,7 @@ export function mountHistory(onReuse: (url: string) => void) {
       renderHistory(await api.clearHistory());
     } else {
       clear.dataset.sure = '1';
-      clear.textContent = '¿Seguro? Los archivos se quedan';
+      clear.textContent = t.sure;
     }
   };
 }
