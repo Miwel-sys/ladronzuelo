@@ -138,7 +138,9 @@ export function stage() {
   const next = whole ? POSES.whole : POSES.peek;
   const lines = [...$('ask').children] as HTMLElement[];
   const wide = (pane.clientWidth * s) / (W - 2);
-  const tall = whole ? ((innerHeight - 250 - $('engines').offsetHeight) * s) / (LEDGE + 23 * lines.length) : 99;
+  // Lo que ocupa lo demás: en el móvil los botones son más grandes.
+  const rest = Number(pane.dataset.rest ?? 250);
+  const tall = whole ? ((innerHeight - rest - $('engines').offsetHeight) * s) / (LEDGE + 23 * lines.length) : 99;
   unit = Math.max(2, Math.floor(Math.min(wide, tall, 3.7 * s)));
   const px = unit / s;
   pane.style.setProperty('--u', `${px}px`);

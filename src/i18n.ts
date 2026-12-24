@@ -138,6 +138,30 @@ const es = {
   upToDate: 'Ya tienes la última.',
   updated: (version: string) => `Actualizado a la ${version}.`,
   ytdlpNote: 'El programa que descarga',
+
+  // La pestaña del móvil
+  phoneTab: 'Móvil',
+  phoneTitle: 'Desde el móvil',
+  phoneCode: 'Código QR para abrir Ladronzuelo en el móvil',
+  phoneHow: 'Apunta con la cámara del móvil a este código y abre la página. Pegas ahí un enlace y el vídeo se guarda en el teléfono, sin instalar nada.',
+  phoneWaiting: 'Esperando a un móvil…',
+  phoneInside: 'Ya hay un móvil dentro',
+  phoneTrouble: 'El móvil tiene que estar en la misma wifi que este ordenador. Si Windows pregunta si dejas pasar a Ladronzuelo, dile que sí.',
+  phoneAlways: 'Encenderlo al abrir Ladronzuelo',
+  phoneAlwaysNote: 'Así te vale guardar la página en la pantalla de inicio del móvil',
+  phoneOff: 'Apagar',
+  phoneRenew: 'Cambiar el código',
+  phoneRenewNote: 'Al cambiarlo, los móviles que ya habían entrado se quedan fuera.',
+  phoneIsOff: 'Está apagado: ningún móvil puede entrar.',
+  phoneTurnOn: 'Encender',
+  phoneNoNetwork: 'Este ordenador no está en ninguna wifi ni tiene cable de red, así que el móvil no puede llegar hasta él.',
+
+  // La página que ve el móvil
+  saveHere: 'Guardar',
+  goneFromPc: 'El archivo ya no está en el ordenador',
+  noComputer: 'No encuentro el ordenador. Mira que Ladronzuelo siga abierto y que estéis en la misma wifi.',
+  oldCode: 'Este código ya no vale. Escanea el nuevo en el ordenador, en «Móvil».',
+  iphoneNote: 'Lo que guardas va a la aplicación Archivos. Para tenerlo en Fotos, ábrelo allí, toca Compartir y luego Guardar vídeo.',
 };
 
 const en: typeof es = {
@@ -270,6 +294,28 @@ const en: typeof es = {
   upToDate: 'You already have the latest one.',
   updated: (version) => `Updated to ${version}.`,
   ytdlpNote: 'The program that does the downloading',
+
+  phoneTab: 'Phone',
+  phoneTitle: 'From your phone',
+  phoneCode: 'QR code to open Ladronzuelo on your phone',
+  phoneHow: 'Point your phone’s camera at this code and open the page. Paste a link there and the video is saved on the phone, with nothing to install.',
+  phoneWaiting: 'Waiting for a phone…',
+  phoneInside: 'A phone is already in',
+  phoneTrouble: 'The phone has to be on the same wifi as this computer. If Windows asks whether to let Ladronzuelo through, say yes.',
+  phoneAlways: 'Turn it on when Ladronzuelo opens',
+  phoneAlwaysNote: 'So you can keep the page on your phone’s home screen',
+  phoneOff: 'Turn off',
+  phoneRenew: 'Change the code',
+  phoneRenewNote: 'When you change it, phones that were already in are locked out.',
+  phoneIsOff: 'It is off: no phone can get in.',
+  phoneTurnOn: 'Turn on',
+  phoneNoNetwork: 'This computer is not on any wifi or network cable, so the phone cannot reach it.',
+
+  saveHere: 'Save',
+  goneFromPc: 'The file is no longer on the computer',
+  noComputer: 'I cannot find the computer. Check that Ladronzuelo is still open and that you are both on the same wifi.',
+  oldCode: 'This code no longer works. Scan the new one on the computer, under “Phone”.',
+  iphoneNote: 'What you save goes to the Files app. To have it in Photos, open it there, tap Share and then Save Video.',
 };
 
 export let lang: Lang = 'es';

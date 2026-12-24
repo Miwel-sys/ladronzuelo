@@ -18,10 +18,10 @@ const MAX_DOWNLOAD: u64 = 12 << 20;
 
 #[derive(Serialize)]
 pub struct Art {
-    file: String,
+    pub file: String,
     /// Tono en grados y croma, en OKLCH.
-    h: f32,
-    c: f32,
+    pub h: f32,
+    pub c: f32,
 }
 
 fn file_for(dir: &Path, url: &str) -> PathBuf {

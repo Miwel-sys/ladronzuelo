@@ -20,6 +20,7 @@ export interface Settings {
   cookiesScope: string;
   theme: string;
   language: string;
+  phone: boolean;
 }
 
 export interface NewJob {
@@ -128,6 +129,14 @@ export interface Engines {
   js: string | null;
 }
 
+/** La puerta para el móvil. */
+export interface PhoneState {
+  on: boolean;
+  /** Lo que lleva el QR. Sin wifi ni cable, nada. */
+  url: string | null;
+  inside: boolean;
+}
+
 export const api = {
   ready: () => invoke<void>('ready'),
   peek: (url: string) => invoke<Peek | null>('peek_link', { url }),
@@ -157,4 +166,8 @@ export const api = {
   clipboardLink: () => invoke<string | null>('clipboard_link'),
   engines: () => invoke<Engines>('engines_get'),
   updateEngines: () => invoke<void>('engines_update'),
+  phone: () => invoke<PhoneState>('phone_get'),
+  phoneOpen: () => invoke<void>('phone_open'),
+  phoneClose: () => invoke<void>('phone_close'),
+  phoneRenew: () => invoke<void>('phone_renew'),
 };

@@ -1,0 +1,54 @@
+/* La página que ve el móvil. Siempre de noche, y sin `light-dark()`: un iPhone de hace unos años no la entiende. */
+:root {
+  color-scheme: dark;
+  --bg: #100f0e;
+  --ink: #ece6d6;
+  --soft: #a09984;
+  --fill: #1e1c18;
+  --fill-2: #322f28;
+  --bad: #ff8b73;
+}
+.tint {
+  --on: oklch(0.94 0.015 var(--h));
+  --plate: oklch(0.215 calc(var(--c) * 0.26) var(--h));
+  --juice: oklch(0.42 calc(var(--c) * 0.72) var(--h));
+  --press: var(--vivid);
+  --press-on: var(--night);
+  --groove: oklch(0.94 0.015 var(--h) / 0.13);
+}
+
+html, body { height: auto; min-height: 100%; overflow: clip visible; }
+/* La pared se sale uno o dos píxeles para cuadrar con su rejilla. */
+body { display: block; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+.pane { padding: 0 max(18px, env(safe-area-inset-left)); overflow: hidden; }
+h1 { font-size: calc(48 * var(--d)); }
+.pane form { width: 100%; max-width: 480px; min-height: 0; margin: 0 auto; }
+.pane[data-state='empty'] form { padding: 6px 0 22px; }
+.field { touch-action: manipulation; }
+.options { margin-top: 14px; padding: 0; }
+main { display: block; max-width: 516px; margin: 0 auto; padding: 22px 18px calc(28px + env(safe-area-inset-bottom)); }
+main:not(:has(li)) { display: none; }
+
+/* Para dedos, no para ratón. */
+button { height: calc(27 * var(--f)); touch-action: manipulation; }
+.tool { width: calc(27 * var(--f)); }
+.seg span { height: calc(24 * var(--f)); }
+.go { justify-content: center; width: 100%; height: calc(38 * var(--f)); }
+.go:disabled { opacity: 0.6; }
+
+.jobs { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.job { --photo: 112px; }
+.job .note { white-space: normal; }
+.job[data-status='error'] .note { font-size: 15px; }
+.name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; white-space: normal; }
+.words { padding: 10px 0; }
+.job .take { grid-column: 1 / -1; margin-top: 8px; scroll-margin: 24px; }
+.job a.take { text-decoration: none; }
+#iphone { margin-top: 18px; }
+
+/* Al tocar, el teléfono se queda como si el ratón siguiera encima. */
+@media (hover: none) {
+  button:not(:active):hover { --b: var(--fill); }
+  .tool:not(:active):hover { --b: transparent !important; color: inherit !important; }
+  .go:not(:active):hover::before { background: var(--press); }
+}

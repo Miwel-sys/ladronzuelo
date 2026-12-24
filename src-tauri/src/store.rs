@@ -36,6 +36,8 @@ pub struct Settings {
     pub theme: String,
     /// system | es | en
     pub language: String,
+    /// Dejar entrar al móvil nada más abrir la aplicación.
+    pub phone: bool,
 }
 
 impl Default for Settings {
@@ -59,6 +61,7 @@ impl Default for Settings {
             cookies_scope: "auth".into(),
             theme: "system".into(),
             language: "system".into(),
+            phone: false,
         }
     }
 }
@@ -153,6 +156,19 @@ impl Store {
         write(&self.dir.join("window.json"), &shape)
     }
 
+    /// La llave de los móviles. Siempre la misma, para no tener que escanear cada vez.
+    pub fn phone_key(&self, new: impl FnOnce() -> String) -> String {
+        read(&self.dir.join("phone.json")).filter(|k: &String| k.len() >= 20 && k.bytes().all(|b| b.is_ascii_alphanumeric())).unwrap_or_else(|| {
+            let key = new();
+            self.set_phone_key(&key);
+            key
+        })
+    }
+
+    pub fn set_phone_key(&self, key: &str) {
+        write(&self.dir.join("phone.json"), &key)
+    }
+
     pub fn settings(&self) -> Settings {
         self.settings.lock().unwrap().clone()
     }
@@ -205,5 +221,19 @@ mod tests {
     fn los_ajustes_de_antes_siguen_al_de_windows() {
         let s: Settings = serde_json::from_str(r#"{"concurrency": 4, "theme": "dark", "subtitleLangs": "fr"}"#).unwrap();
         assert_eq!((s.concurrency, s.theme.as_str(), s.subtitle_langs.as_str(), s.language.as_str()), (4, "dark", "fr", "system"));
+        assert!(!s.phone);
+    }
+
+    #[test]
+    fn la_llave_del_movil_se_queda() {
+        let dir = std::env::temp_dir().join(format!("lz-llave-{}", std::process::id()));
+        let key = || "a".repeat(24);
+        assert_eq!(Store::new(dir.clone()).phone_key(key), key());
+        let store = Store::new(dir.clone());
+        assert_eq!(store.phone_key(|| "otra".into()), key());
+        // Una a medio escribir no vale de puerta.
+        store.set_phone_key("");
+        assert_eq!(store.phone_key(key), key());
+        fs::remove_dir_all(&dir).unwrap();
     }
 }

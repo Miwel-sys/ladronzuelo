@@ -53,7 +53,9 @@ export function slide(change: () => void | Promise<void>) {
 export let showQueue: () => void = () => {};
 export const onShowQueue = (run: () => void) => (showQueue = run);
 
-function say(j: Job): string {
+type Going = Pick<Job, 'status' | 'stage' | 'format' | 'bytes' | 'speed' | 'eta' | 'total' | 'isLive' | 'error'> & Partial<Pick<Job, 'existed' | 'downloaded'>>;
+/** Cómo va una descarga, en palabras. */
+export function progress(j: Going): string {
   switch (j.status) {
     case 'queued':
       return t.queued;
@@ -96,7 +98,7 @@ function createCard(first: Job): Card {
       dress(el, img, thumb);
     }
     name.textContent = name.title = j.title;
-    note.textContent = say(j);
+    note.textContent = progress(j);
     note.title = j.status === 'error' ? (j.error ?? '') : '';
 
     const pouring = j.stage === 'download' && j.percent != null;

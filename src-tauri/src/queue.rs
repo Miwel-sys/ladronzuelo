@@ -60,6 +60,8 @@ pub struct Job {
     pub tagged: bool,
     /// Dirección oficial, según el sitio. `url` es la que se pegó.
     pub page: Option<String>,
+    /// La ha pedido un móvil, y se la va a llevar.
+    pub phone: bool,
     /// queued | running | retrying | paused | done | error
     pub status: String,
     /// read | download | convert
@@ -127,7 +129,11 @@ fn template(job: &Job, s: &Settings, base: &Path) -> PathBuf {
     // Los % de la carpeta se doblan: para yt-dlp todo esto es una plantilla.
     let dir = PathBuf::from(dir.to_string_lossy().replace('%', "%%"));
     // Sin número propio, el que ponga yt-dlp si resulta que había varios vídeos.
-    let index = job.playlist_index.map_or("%(playlist_index&{} - |)s".into(), |i| format!("{i:02} - "));
+    let index = match job.playlist_index {
+        Some(i) => format!("{i:02} - "),
+        None if job.phone => String::new(),
+        None => "%(playlist_index&{} - |)s".into(),
+    };
     // Dos versiones del mismo vídeo no pueden pisarse el nombre.
     let mut tag = String::new();
     if job.tagged || same_titles(&job.url) {
@@ -160,6 +166,11 @@ pub fn build_args(job: &Job, s: &Settings, out: &Path, ffmpeg: &Path, info: Opti
     if let Some(n) = job.item {
         add(&["--playlist-items", &n.to_string()]);
     }
+    if job.phone {
+        // Nadie ha leído antes el enlace: de un perfil o un carrusel, solo el primer vídeo que se
+        // pueda bajar, y nada de directos, que no acabarían nunca.
+        add(&["--max-downloads", "1", "--match-filters", "!is_live"]);
+    }
     if job.is_live {
         add(&["--hls-use-mpegts"]);
     } else if job.trim_start.is_some() || job.trim_end.is_some() {
@@ -181,7 +192,9 @@ pub fn build_args(job: &Job, s: &Settings, out: &Path, ffmpeg: &Path, info: Opti
         // A igual resolución, H.264 y AAC: se abren en cualquier parte.
         let cap = job.video_quality.parse::<u32>().ok().map(|q| job.res.unwrap_or(q));
         let res = cap.map_or("res".into(), |r| format!("res:{r}"));
-        add(&["-S", &format!("{res},fps,vcodec:h264,acodec:aac"), "--merge-output-format", "mp4", "--embed-metadata"]);
+        // En un móvil, antes que nada, que se abra: un iPhone no guarda en Fotos otra cosa que H.264.
+        let order = if job.phone { format!("vcodec:h264,{res},fps,acodec:aac") } else { format!("{res},fps,vcodec:h264,acodec:aac") };
+        add(&["-S", &order, "--merge-output-format", "mp4", "--embed-metadata"]);
         if s.subtitles != "off" && !job.is_live {
             // Si el sitio niega los subtítulos (YouTube lo hace a menudo), el vídeo se baja igual.
             add(&["--ignore-errors"]);
@@ -261,6 +274,20 @@ fn apply_line(job: &mut Job, line: &str) -> bool {
         return changed;
     }
     false
+}
+
+/// Cómo ha acabado yt-dlp. Con `--max-downloads` sale con 101 al llegar al tope, que es ir bien;
+/// y si se salta el vídeo (un directo, un perfil vacío), dice que ha ido bien sin bajar nada.
+fn outcome(job: &Job, code: Option<i32>, saved: bool, stderr: &str) -> Result<(), String> {
+    match code {
+        Some(0 | 101) if job.phone && !saved => Err(say!(
+            "Ahí no hay un vídeo que se pueda guardar en el móvil. Si es un directo, pídelo en el ordenador.",
+            "There is no video there that can be saved on the phone. If it is a live stream, ask for it on the computer."
+        )),
+        Some(0) => Ok(()),
+        Some(101) if job.phone => Ok(()),
+        _ => Err(clean_error(stderr)),
+    }
 }
 
 impl Queue {
@@ -514,7 +541,8 @@ impl Queue {
         }
         let status = child.wait().map_err(|e| e.to_string())?;
         let stderr = errors.join().unwrap_or_default();
-        if status.success() { Ok(()) } else { Err(clean_error(&stderr)) }
+        let saved = self.with(&job.id, job.run, |j| j.file.is_some()).unwrap_or(false);
+        outcome(job, status.code(), saved, &stderr)
     }
 }
 
@@ -553,6 +581,23 @@ mod tests {
         assert!(args(&j, None).contains(&"res:720,fps,vcodec:h264,acodec:aac".to_string()));
         j.res = Some(536);
         assert!(args(&j, None).contains(&"res:536,fps,vcodec:h264,acodec:aac".to_string()));
+        j.phone = true;
+        assert!(args(&j, None).contains(&"vcodec:h264,res:536,fps,acodec:aac".to_string()));
+    }
+
+    #[test]
+    fn desde_el_movil_un_solo_video_y_nada_de_directos() {
+        let movil = Job { phone: true, tagged: true, ..job() };
+        for x in ["--max-downloads", "!is_live"] {
+            assert!(args(&movil, None).contains(&x.to_string()) && !args(&job(), None).contains(&x.to_string()), "{x}");
+        }
+        assert!(template(&movil, &Settings::default(), Path::new(r"C:\a")).to_string_lossy().ends_with(r"\%(title).150B [%(id)s].%(ext)s"));
+        assert_eq!(outcome(&movil, Some(101), true, ""), Ok(()));
+        assert_eq!(outcome(&movil, Some(0), true, ""), Ok(()));
+        assert!(outcome(&movil, Some(0), false, "").unwrap_err().contains("directo"));
+        assert!(outcome(&movil, Some(1), true, "ERROR: x").is_err());
+        assert_eq!(outcome(&job(), Some(0), false, ""), Ok(()));
+        assert!(outcome(&job(), Some(101), true, "ERROR: x").is_err());
     }
 
     #[test]

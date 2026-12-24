@@ -4,6 +4,7 @@ mod engines;
 mod info;
 mod lang;
 mod leash;
+mod phone;
 mod queue;
 mod splash;
 mod store;
@@ -27,6 +28,7 @@ use tauri_plugin_opener::OpenerExt;
 use art::Art;
 use engines::{EngineState, Engines};
 use lang::say;
+use phone::{Phone, PhoneState};
 use queue::{Job, Queue};
 use sha2::{Digest, Sha256};
 use store::{HistoryEntry, Settings, Store, WindowShape};
@@ -221,6 +223,24 @@ fn engines_update(app: AppHandle) {
     prepare(&app, true);
 }
 
+// (async) porque preguntar a Windows por la red puede tardar.
+#[tauri::command(async)]
+fn phone_get(phone: State<Arc<Phone>>) -> PhoneState {
+    phone.state()
+}
+#[tauri::command(async)]
+fn phone_open(phone: State<Arc<Phone>>) -> Result<(), String> {
+    phone.open()
+}
+#[tauri::command(async)]
+fn phone_close(phone: State<Arc<Phone>>) {
+    phone.close()
+}
+#[tauri::command(async)]
+fn phone_renew(phone: State<Arc<Phone>>) {
+    phone.renew()
+}
+
 fn prepare(app: &AppHandle, check_updates: bool) {
     app.state::<Engines>().prepare(check_updates);
     app.state::<Arc<Queue>>().pump();
@@ -334,6 +354,11 @@ pub fn run() {
             app.manage(store);
             app.manage(Engines::new(app.path().app_local_data_dir()?.join("bin"), app.clone()));
             app.manage(Arc::new(Queue::new(app.clone(), jobs)));
+            let phone = Arc::new(Phone::new(app.clone()));
+            if settings.phone {
+                let _ = phone.open();
+            }
+            app.manage(phone);
             register_hotkey(&app, settings.hotkey);
             // La interfaz enseña la ventana cuando ya está pintada. Si algo le pasara, sale igual.
             let window = app.get_webview_window("main");
@@ -363,7 +388,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             ready, is_list, read_link, cancel_read, peek_link, art_get, queue_get, queue_add, queue_pause, queue_resume, queue_remove, queue_clear_done,
             settings_get, settings_set, language, output_folder, pick_folder, history_get, history_remove, history_clear,
-            reveal, play, open_folder, browsers, clipboard_link, engines_get, engines_update
+            reveal, play, open_folder, browsers, clipboard_link, engines_get, engines_update,
+            phone_get, phone_open, phone_close, phone_renew
         ])
         .build(context)
         .expect("no se pudo iniciar Ladronzuelo")

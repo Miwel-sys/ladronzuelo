@@ -20,6 +20,7 @@ Por debajo usa [yt-dlp](https://github.com/yt-dlp/yt-dlp) y [ffmpeg](https://ffm
 - Subtítulos dentro del vídeo o en un SRT.
 - Sesión del navegador para sitios que piden cuenta.
 - `Ctrl+Mayús+D` descarga el enlace copiado sin abrir la ventana.
+- Desde el móvil, sin instalar nada: en «Móvil» sale un código QR, lo escaneas, pegas el enlace y el vídeo se guarda en el teléfono. Si el enlace lleva varios vídeos, baja el primero. Los dos tienen que estar en la misma wifi.
 - Cada descarga se tiñe con el color de su miniatura.
 - En español o en inglés: sigue al idioma de Windows y se cambia en Ajustes.
 
@@ -36,6 +37,8 @@ npm run tauri build    # crear el instalador
 cd src-tauri && cargo test
 ```
 
+La página del móvil la sirve la propia aplicación desde `dist`: en modo desarrollo hay que hacer antes `npm run build`.
+
 | Dónde | Qué |
 |---|---|
 | `src/link.ts` | Panel del enlace: leer, elegir calidad y descargar |
@@ -44,12 +47,15 @@ cd src-tauri && cargo test
 | `src/pixel.ts` | El dibujo en píxeles: relieve, luz, trama y piezas |
 | `src/scene.ts` | La pared, el titular y el ladrón: color, gestos y mirada |
 | `src/sprites.ts` | Piezas sueltas de la interfaz: manos, ojos, saco, bordes |
+| `src/phone.ts`, `src/qr.ts` | Pestaña del móvil y el código QR |
+| `phone.html`, `src/phone-page.ts` | La página que ve el móvil |
 | `src/i18n.ts`, `src-tauri/src/lang.rs` | Los textos en los dos idiomas |
 | `src-tauri/src/queue.rs` | Cola y órdenes a yt-dlp |
 | `src-tauri/src/info.rs` | Lectura de enlaces y listas |
 | `src-tauri/src/art.rs` | Miniaturas guardadas y su color dominante |
 | `src-tauri/src/engines.rs` | Descarga y actualización de yt-dlp, ffmpeg y Deno |
 | `src-tauri/src/cookies.rs` | Sesión del navegador y mensajes de error |
+| `src-tauri/src/phone.rs` | El servidor para el móvil: llave, peticiones y ficheros |
 | `src-tauri/src/leash.rs` | Lo que se lanza por debajo se cierra con la aplicación |
 | `src-tauri/src/splash.rs` | Cartel de carga e icono de la ventana |
 | `src-tauri/src/store.rs` | Ajustes, historial y cola en disco |

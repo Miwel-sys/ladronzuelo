@@ -6,7 +6,7 @@ import type { Tint } from './pixel';
 export const BRAND: Tint = { h: 72, c: 0.115, l: 0.72 };
 
 /** Lleva el color de una foto a un punto que funcione como fondo con tinta negra encima. */
-function usable(h: number, c: number): Tint {
+export function usable(h: number, c: number): Tint {
   // Los amarillos solo parecen amarillos con mucha luz; los demás tonos, no.
   const yellow = Math.exp(-(((h - 97) / 26) ** 2));
   const cyan = h > 175 && h < 235 ? 0.02 : 0;

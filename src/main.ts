@@ -1,9 +1,10 @@
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { api, type Engines, type HistoryEntry, type Job } from './api';
+import { api, type Engines, type HistoryEntry, type Job, type PhoneState } from './api';
 import { mountHistory, renderHistory } from './history';
 import { t } from './i18n';
 import { mountLink, offerClipboard, rewriteLink, take } from './link';
+import { mountPhone, openPhone, renderPhone } from './phone';
 import { onShowQueue, renderQueue, rewriteQueue, updateJob } from './queue';
 import { loadSettings, onRewrite, renderFolder, renderSettings } from './settings';
 import { drawSack, mountSprites } from './sprites';
@@ -14,11 +15,12 @@ mountSprites();
 $('min').append(icon('min'));
 $('max').append(icon('max'));
 $('close').append(icon('shut'));
+$('phone-tab').prepend(icon('phone'));
 $('min').onclick = () => win.minimize();
 $('max').onclick = () => win.toggleMaximize();
 $('close').onclick = () => win.close();
 
-const tabs = [...document.querySelectorAll<HTMLButtonElement>('nav button')];
+const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-view]')];
 function show(view: string) {
   for (const b of tabs) {
     const on = b.dataset.view === view;
@@ -28,12 +30,13 @@ function show(view: string) {
   }
   $('foot').hidden = view !== 'queue';
   if (view === 'settings') renderSettings().catch(toast);
+  if (view === 'phone') openPhone().catch(toast);
 }
 /** La letra de las pestañas es de píxel y no puede encoger a medias: o cabe, o se usa la pequeña. */
 function fitTabs() {
-  const nav = tabs[0].parentElement!;
+  const nav = document.querySelector('nav')!;
   nav.classList.remove('tight');
-  const last = tabs[tabs.length - 1].getBoundingClientRect();
+  const last = nav.lastElementChild!.getBoundingClientRect();
   nav.classList.toggle('tight', innerWidth < 820 || last.right > innerWidth - 142);
 }
 for (const b of tabs) b.onclick = () => show(b.dataset.view!);
@@ -58,10 +61,11 @@ function renderEngines(e: Engines) {
 
 /** Lo que no está en la página, sino hecho aquí, hay que volver a hacerlo con el idioma nuevo. */
 async function rewrite() {
-  const [jobs, engines] = await Promise.all([api.queue(), api.engines(), renderFolder()]);
+  const [jobs, engines, phone] = await Promise.all([api.queue(), api.engines(), api.phone(), renderFolder()]);
   rewriteQueue(jobs);
   renderHistory();
   renderEngines(engines);
+  renderPhone(phone);
   rewriteLink();
   fitTabs();
 }
@@ -74,6 +78,7 @@ async function start() {
   drawSack();
   mountHistory(take);
   mountLink();
+  mountPhone();
   onShowQueue(() => show('queue'));
   onRewrite(rewrite);
   $('open-folder').onclick = () => api.openFolder().catch(toast);
@@ -84,11 +89,13 @@ async function start() {
     listen<Job>('job', (e) => updateJob(e.payload)),
     listen<HistoryEntry[]>('history', (e) => renderHistory(e.payload)),
     listen<Engines>('engines', (e) => renderEngines(e.payload)),
+    listen<PhoneState>('phone', (e) => renderPhone(e.payload)),
   ]);
-  const [jobs, past, engines] = await Promise.all([api.queue(), api.history(), api.engines(), renderFolder(), document.fonts.ready]);
+  const [jobs, past, engines, phone] = await Promise.all([api.queue(), api.history(), api.engines(), api.phone(), renderFolder(), document.fonts.ready]);
   rewriteQueue(jobs);
   renderHistory(past);
   renderEngines(engines);
+  renderPhone(phone);
   $('url').focus();
   await api.ready();
   if (engines.ready) offerClipboard().catch(() => {});

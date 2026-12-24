@@ -374,6 +374,30 @@ button.shot:active { translate: none; }
 .tile .note { margin: 6px 12px 0; }
 .tile .acts { padding: 4px 5px 6px; }
 
+/* ---------------------------------------------------------------- el móvil */
+
+#phone-tab { --b: transparent; position: absolute; z-index: 3; top: 4px; right: 14px; display: flex; align-items: center; gap: calc(3 * var(--f)); height: calc(17 * var(--f)); padding: 0 calc(6 * var(--f)) 0 calc(4 * var(--f)); }
+#phone-tab:hover { --b: var(--groove); }
+#phone-tab[data-on] { --b: var(--press); color: var(--press-on); }
+/* De noche siempre: el papel es claro y tiene que destacar. */
+#view-phone { container-type: inline-size; }
+#phone { color-scheme: dark; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 32px; min-height: 100%; padding: 24px 28px 28px; color: var(--on); overflow: hidden; }
+#phone[data-empty='true'] { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 40px; }
+#phone > * { position: relative; }
+#phone > .bricks { position: absolute; top: 0; left: 0; image-rendering: pixelated; }
+@container (max-width: 590px) {
+  #phone { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 24px; }
+}
+#phone :focus-visible { outline-color: var(--on); }
+.poster { align-self: center; width: calc(124 * var(--u)); image-rendering: pixelated; }
+.told { display: grid; align-content: center; justify-items: start; gap: 14px; max-width: 400px; }
+.told button { --b: var(--groove); }
+.told button:hover { --b: var(--press); color: var(--press-on); }
+.told .state { font: var(--tag); color: var(--vivid); }
+.told .small, .told small { font-size: 13.5px; color: oklch(0.8 0.02 var(--h)); }
+.told .set { gap: 16px; width: 100%; padding: 0; }
+.both { display: flex; flex-wrap: wrap; gap: 8px; }
+
 /* ---------------------------------------------------------------- ajustes */
 
 .group { max-width: 660px; margin-bottom: 36px; }
@@ -424,6 +448,7 @@ button.shot:active { translate: none; }
   nav { height: auto; padding: 12px 20px 4px; }
   section { padding: 12px 20px 20px; overflow: visible; }
   .empty { padding: 20px 0; }
+  #phone-tab { right: 150px; }
 }
 @media (max-width: 520px) {
   .job { --photo: 104px; }

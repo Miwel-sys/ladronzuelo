@@ -12,6 +12,7 @@
     <canvas id="wall" aria-hidden="true"></canvas>
     <aside class="pane tint" id="pane" data-state="empty">
       <h1 data-tauri-drag-region>Ladronzuelo</h1>
+      <button id="phone-tab" data-view="phone" data-t-title="phoneTitle"><span data-t="phoneTab"></span></button>
       <form id="form">
         <h2 id="ask"></h2>
         <div class="thief" id="thief" aria-hidden="true"></div>
@@ -63,6 +64,10 @@
 
       <section id="view-settings" hidden>
         <form id="settings"></form>
+      </section>
+
+      <section id="view-phone" hidden>
+        <div id="phone" class="tint"></div>
       </section>
 
       <footer id="foot">
