@@ -21,6 +21,7 @@ Por debajo usa [yt-dlp](https://github.com/yt-dlp/yt-dlp) y [ffmpeg](https://ffm
 - Sesión del navegador para sitios que piden cuenta.
 - `Ctrl+Mayús+D` descarga el enlace copiado sin abrir la ventana.
 - Cada descarga se tiñe con el color de su miniatura.
+- En español o en inglés: sigue al idioma de Windows y se cambia en Ajustes.
 
 La primera vez que se abre descarga yt-dlp y ffmpeg de sus publicaciones de GitHub y comprueba su SHA-256. Si no encuentra Node 22 o posterior, también descarga Deno, porque YouTube necesita un motor de JavaScript.
 
@@ -43,6 +44,7 @@ cd src-tauri && cargo test
 | `src/pixel.ts` | El dibujo en píxeles: relieve, luz, trama y piezas |
 | `src/scene.ts` | La pared, el titular y el ladrón: color, gestos y mirada |
 | `src/sprites.ts` | Piezas sueltas de la interfaz: manos, ojos, saco, bordes |
+| `src/i18n.ts`, `src-tauri/src/lang.rs` | Los textos en los dos idiomas |
 | `src-tauri/src/queue.rs` | Cola y órdenes a yt-dlp |
 | `src-tauri/src/info.rs` | Lectura de enlaces y listas |
 | `src-tauri/src/art.rs` | Miniaturas guardadas y su color dominante |
